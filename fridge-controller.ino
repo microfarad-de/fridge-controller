@@ -29,7 +29,7 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  *
  * Version: 3.9.7
- * Date:    July 30, 2026
+ * Date:    August 06, 2026
  */
 
 
@@ -148,7 +148,7 @@ struct Nvm_t {
   uint8_t  minRpmPwm         = 190;    // PWM duty cycle for minimum compressor RPM (1..255), larger value decreases RPM
   uint8_t  maxRpmPwm         = 75;     // PWM duty cycle for maximum compressor RPM (1..255), smaller value increases RPM
   uint8_t  traceLevel        = 1;      // Trace log level
-  uint8_t  speedTargetDuty   = 84;     // Target duty compressor duty cycle of speed adjustment algorithm in percent
+  uint8_t  speedTargetDuty   = 85;     // Target duty compressor duty cycle of speed adjustment algorithm in percent
   uint8_t  speedHysteresis   = 15;     // Hysteresis of speed adjustment algorithm in duty cycle percent
   uint8_t  speedAdjustRate   = 5;      // Increase or decrease PWM by this amount of steps per minute
   uint8_t  defrostStartRt    = 0;      // Minimum compressor runtime in 1/10 hours before starting defrost
@@ -1131,6 +1131,8 @@ int cmdControl (int argc, char **argv)
     Serial.print(F("  \"savedPwm\": ")); Serial.print(S.savedPwm, DEC); Serial.println(',');
     Serial.print(F("  \"targetPwm\": ")); Serial.print(S.targetPwm, DEC); Serial.println(',');
     Serial.print(F("  \"outputPwm\": ")); Serial.print(S.pwm, DEC); Serial.println(',');
+    Serial.print(F("  \"minRpmPwm\": ")); Serial.print(Nvm.minRpmPwm, DEC); Serial.println(',');
+    Serial.print(F("  \"maxRpmPwm\": ")); Serial.print(Nvm.maxRpmPwm, DEC); Serial.println(',');
     Serial.print(F("  \"stateDuration\": ")); Serial.print(stateDuration(), DEC); Serial.println(',');
     Serial.print(F("  \"dutyCycle\": ")); Serial.println(S.dutyCycleValue, DEC);
     Serial.println('}');
