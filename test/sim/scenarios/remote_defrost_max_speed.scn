@@ -1,0 +1,43 @@
+# Under remote control the duty cycle based speed adjustment is suspended
+# (remote_speed_override.scn), but the maximum speed request at the end of a defrost
+# is still applied: the next run after the defrost starts towards maximum RPM.
+# Settings: 6 min runtime (defr 1), no duty cycle limit (defc 100), 2 min defrost,
+# 10 min duty cycle window.
+
+run until serial 0 RPM:   0 / 255  (0%) max 5s
+run 1s
+send defr 1
+run until serial Defrost start runtime = 0h 6m max 2s
+send defc 100
+run until serial Defrost max duty cycle = 100% max 2s
+send defd 2
+run until serial Defrost duration = 2m max 2s
+send duty 10
+run until serial Duty cycle meas duration = 10m max 2s
+
+send c 11                               # remote control: compressor on
+run until compressor on max 5s
+run 300s
+send c 11                               # keep remote control alive (10 min timeout)
+run 310s                                # speed lock released; runtime > 6 min: defrost waits
+expect status speedLock 0
+expect status defrost 2
+send c 2                                # remote speed level 2: PWM 178
+expect reply ok 2
+run until pwm 178 178 max 40s           # soft start: 185, 180, 178
+
+# Switch-off starts the defrost (2 min); the next start after the minimum off time
+send c 0
+expect reply ok 0
+run until compressor off max 5s
+expect status defrost 1
+send c 11
+expect reply ok 11
+run until compressor on max 4min
+expect status defrost 0
+expect status remote 1
+
+# Maximum speed after the defrost, also under remote control (with the soft start)
+run 5s
+expect status savedPwm 75
+run until pwm 75 75 max 4min

@@ -1,0 +1,47 @@
+# Remote control taking over while the duty cycle based speed adjustment is in progress
+# stops it at once: during a speed increase (running) and during a speed decrease (off).
+# remote_speed_override.scn covers remote control that starts before an adjustment.
+# 10 min duty cycle window.
+
+run until serial 0 RPM:   0 / 255  (0%) max 5s
+run 1s
+send duty 10
+run until serial Duty cycle meas duration = 10m max 2s
+
+# Local control, running continuously: speed increase steps of 5 per minute from 10 min
+input on
+run until compressor on max 5s
+run 690s                                # 11:30, two steps: 190 -> 185 -> 180
+expect status remote 0
+expect status savedPwm 180
+
+# Remote control takes over with a speed command during the increase: speed kept
+send c 2                                # PWM 178, compressor keeps running
+expect reply ok 2
+expect status remote 1
+expect status savedPwm 178
+run 150s
+expect status savedPwm 178              # an ongoing increase would give 168
+
+# Off under remote control, then back to local control (thermostat off): speed decrease
+# steps (2 per minute) once the duty cycle is below 70 %. Switching off first avoids an
+# immediate local speed increase step while the compressor still runs at a high duty cycle.
+input off
+send c 0
+expect reply ok 0
+run until compressor off max 5s
+send c 12
+expect reply ok 12
+send spdr 2
+run until serial Speed adjust rate = 2/m max 2s
+run 320s                                # off ~5:30: decrease started at ~3.5 min
+expect status remote 0
+expect status savedPwm 180 184
+
+# Remote control takes over (thermostat off: compressor stays off) during the decrease
+send c 0
+expect reply ok 0
+expect status remote 1
+run 240s
+expect status savedPwm 180 186          # an ongoing decrease would reach 190
+expect compressor off

@@ -46,7 +46,8 @@ system: $(SIM_BIN) $(FIRMWARE_ELF)
 	$(SIM_RUN) $(SCENARIOS)
 
 issues: $(SIM_BIN) $(FIRMWARE_ELF)
-	$(SIM_RUN) $(ISSUE_SCENARIOS)
+	@if [ -z "$(ISSUE_SCENARIOS)" ]; then echo "No open issue scenarios in sim/scenarios/issues/"; \
+	else $(SIM_RUN) $(ISSUE_SCENARIOS); fi
 
 $(FIRMWARE_ELF):
 	@echo "Firmware not built: run 'make' in the repository root first" && false

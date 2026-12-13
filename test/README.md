@@ -8,7 +8,7 @@ System tests that run the firmware on a simulated ATmega328P (simavr), driven by
 | `make -C test system` | the scenarios against the ELF already built in `build-pro-8MHzatmega328/` | ~47 s |
 | `make -C test issues` | the open-issue scenarios in `sim/scenarios/issues/`, which fail until their issue is fixed | ~4 s |
 
-The simulation runs about 300 times faster than real time: the 24 scenarios cover 11 simulated hours. They run in parallel; the wall time is set by `duty_wrap.scn` (3.2 simulated hours, ~42 s).
+The simulation runs about 300 times faster than real time: the 27 scenarios cover 12.2 simulated hours. They run in parallel; the wall time is set by `duty_wrap.scn` (3.2 simulated hours, ~42 s).
 
 ## Setup (once)
 
@@ -72,6 +72,9 @@ FAIL  on_off.scn (simulated 549 s in 2.1 s)
 | `defrost.scn` | runtime and duty cycle start a defrost at the next switch-off (states 0, 2, 1), compressor held off for the defrost time, maximum speed afterwards; `c 20`..`c 23` |
 | `remote.scn` | the protocol of the Node-RED fridge flow: every reply is exactly one JSON object with `"ok": N`; status keys, on/off, ping keep-alive, speed levels `c 2`..`c 10` as the flow computes them, 10 min timeout, `c 12`, errors; finding 2 (non-numeric argument) |
 | `remote_speed_first.scn` | a speed command (`c 1`..`c 10`) as the first remote command keeps the compressor in the state the thermostat set (running or off); within remote control it does not change the on/off state (regression test for the fixed stop) |
+| `remote_speed_override.scn` | under remote control the duty cycle based speed adjustment is suspended (no increase while running, no decrease while off) and resumes when remote control ends (regression test for the fixed override of the remote speed) |
+| `remote_speed_takeover.scn` | remote control taking over during a speed increase (running) or a speed decrease (off) stops the adjustment at once |
+| `remote_defrost_max_speed.scn` | under remote control the maximum speed request at the end of a defrost is still applied |
 | `cli_config.scn` | every setter stores its value (checked right away) and survives a reboot; out-of-range values fall back to the default, 8-bit wrap-around (finding 2); CLI `on`/`off` |
 | `crc.scn` | a valid EEPROM change applies at the next compressor start; a CRC mismatch resets to the defaults and delays the start by the minimum off time; a corrupted magic word is reported as a CRC failure too |
 | `defrost_limits.scn` | the duty cycle limit (`defc`) blocks a defrost while the compressor runs too much; a pending defrost is cancelled and the runtime reset when the compressor stays off longer than the defrost duration |
@@ -89,13 +92,9 @@ Scenarios marked with a PLAN.md finding check today's behaviour of a known issue
 
 ### Open issues (`sim/scenarios/issues/`)
 
-Each of these scenarios describes the expected behaviour for a known firmware issue and fails until the issue is fixed. They are not part of `make test`; run them with `make -C test issues`. When an issue is fixed: move its scenario into `sim/scenarios/` and update the scenario that pins today's behaviour (named below).
+A scenario for a known firmware issue describes the expected behaviour and fails until the issue is fixed. Such scenarios go into `sim/scenarios/issues/`, which is not part of `make test`; run them with `make -C test issues`. When an issue is fixed, its scenario moves into `sim/scenarios/` and the scenarios that pinned the old behaviour are updated. Check a new one both ways: it fails on today's firmware at the issue, and it passes on a scratch firmware with a prototype fix.
 
-| Scenario | Expected behaviour | Today | Pinned in |
-|---|---|---|---|
-| `remote_speed_override.scn` | while remote control is active, the duty cycle based speed adjustment leaves the remote speed alone | the speed adjustment overrides it within a minute | - |
-
-Each was checked both ways: it fails on today's firmware at the issue, and it passes on a scratch firmware with a prototype fix (where only the "pinned in" scenarios fail). Scenarios wait for the end of the boot output with the last help line (`0 RPM:   0 / 255  (0%)`), not with the CRC message, so they do not depend on that issue.
+There are no open issue scenarios at the moment: the five written so far (speed command as the first remote command, speed adjustment overriding the remote speed, one invalid field at boot resetting the configuration, PWM range change not clamping the speed, spurious CRC message at the first boot) are fixed and are now regular scenarios.
 
 The scenarios were validated by mutation: 31 planted firmware bugs (debounce, timings, ramp, speed directions and limits, defrost conditions, hold and cancel, remote timeout, speed mapping, broken JSON, CRC reset, pull-up, missing EEPROM write, LED pattern, PWM prescaler, max speed after defrost, `c 21`, ring buffer wrap and bound, status screen, argument check, config repair, `defd 0`), 28 caught. The other 3 change nothing observable: a comma printed without a newline (still valid JSON), a removed `Trace.stop ()` (the trace macro checks the level anyway), and `c 21` forcing remote control on (it times out at once, as no `c 0`..`c 11` refreshed it).
 

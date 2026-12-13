@@ -99,6 +99,7 @@ Speed adjustments are suspended if:
 - There are **insufficient duty cycle samples** accumulated for reliable measurement.
 - The **speed lock** is active: after the compressor has been off for 20 minutes it restarts at minimum speed, and the speed adjustment resumes once it has been running for 10 minutes.
 - A **defrost cycle** is active.
+- **Remote operation** is active: the remote side (Node-RED flow) sets the speed. Only the maximum speed request at the end of a defrost cycle is still applied.
 - The feature has been **manually disabled** by the user (`spdr 0`).
 
 Speed increases are always applied gradually (soft start): 5 `analogWrite` steps every 10 seconds, also when the speed is set by a remote command or the speed adjustment is disabled. Speed reductions and stops take effect immediately.

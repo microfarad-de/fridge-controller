@@ -627,10 +627,15 @@ void speedManager (void)
     return;
   }
 
+  // Under remote control the remote side sets the speed: no duty cycle based
+  // adjustment, only the maximum speed request after a defrost is applied
   switch (state) {
     case HOLD:
         if (on && S.maxSpeed){
           state = MAX_SPEED;
+        }
+        else if (S.remoteControl) {
+          // Keep the remote speed
         }
         else if (on && S.dutyCycleValue > Nvm.speedTargetDuty) {
           adjustTs = ts - SPEED_ADJUST_PERIOD_S * ONE_SECOND;
@@ -643,7 +648,7 @@ void speedManager (void)
       break;
 
     case INCREASE:
-      if (!on) {
+      if (!on || S.remoteControl) {
         state = HOLD;
       }
       else if (ts - adjustTs >= SPEED_ADJUST_PERIOD_S * ONE_SECOND) {
@@ -657,7 +662,7 @@ void speedManager (void)
       break;
 
     case DECREASE:
-      if (on) {
+      if (on || S.remoteControl) {
         state = HOLD;
       }
       else if (ts - adjustTs >= SPEED_ADJUST_PERIOD_S * ONE_SECOND) {
