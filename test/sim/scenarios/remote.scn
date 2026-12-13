@@ -129,14 +129,14 @@ expect reply error 2
 send c 99
 expect reply error 2
 
-# Known issue (PLAN.md finding 3): a speed command as the first command enables remote
-# control with the compressor off, although the thermostat requests cooling
+# A speed command as the first command enables remote control and keeps the compressor
+# in the state the thermostat set (details: remote_speed_first.scn)
 input on
 run until compressor on max 4min
 send c 5
 expect reply ok 5
 expect status remote 1
-expect status inputEnabled 0
+expect status inputEnabled 1
 
 # Known issue (PLAN.md finding 2): a non-numeric argument counts as 0 (compressor off)
 send c 11

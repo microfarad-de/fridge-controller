@@ -8,7 +8,7 @@ System tests that run the firmware on a simulated ATmega328P (simavr), driven by
 | `make -C test system` | the scenarios against the ELF already built in `build-pro-8MHzatmega328/` | ~47 s |
 | `make -C test issues` | the open-issue scenarios in `sim/scenarios/issues/`, which fail until their issue is fixed | ~4 s |
 
-The simulation runs about 300 times faster than real time: the 23 scenarios cover 11 simulated hours. They run in parallel; the wall time is set by `duty_wrap.scn` (3.2 simulated hours, ~42 s).
+The simulation runs about 300 times faster than real time: the 24 scenarios cover 11 simulated hours. They run in parallel; the wall time is set by `duty_wrap.scn` (3.2 simulated hours, ~42 s).
 
 ## Setup (once)
 
@@ -70,7 +70,8 @@ FAIL  on_off.scn (simulated 549 s in 2.1 s)
 | `speed_lock.scn` | minimum speed until 10 min on, lock again after 20 min off (saved speed reset), speed commands ignored while locked, PWM frequency 1960.8 Hz |
 | `speed_adjust.scn` | duty cycle above target: faster by one step per minute down to `maxRpmPwm`; off below target minus hysteresis: slower by one step per minute; `spdr 0` |
 | `defrost.scn` | runtime and duty cycle start a defrost at the next switch-off (states 0, 2, 1), compressor held off for the defrost time, maximum speed afterwards; `c 20`..`c 23` |
-| `remote.scn` | the protocol of the Node-RED fridge flow: every reply is exactly one JSON object with `"ok": N`; status keys, on/off, ping keep-alive, speed levels `c 2`..`c 10` as the flow computes them, 10 min timeout, `c 12`, errors; findings 2 and 3 |
+| `remote.scn` | the protocol of the Node-RED fridge flow: every reply is exactly one JSON object with `"ok": N`; status keys, on/off, ping keep-alive, speed levels `c 2`..`c 10` as the flow computes them, 10 min timeout, `c 12`, errors; finding 2 (non-numeric argument) |
+| `remote_speed_first.scn` | a speed command (`c 1`..`c 10`) as the first remote command keeps the compressor in the state the thermostat set (running or off); within remote control it does not change the on/off state (regression test for the fixed stop) |
 | `cli_config.scn` | every setter stores its value (checked right away) and survives a reboot; out-of-range values fall back to the default, 8-bit wrap-around (finding 2); CLI `on`/`off` |
 | `crc.scn` | a valid EEPROM change applies at the next compressor start; a CRC mismatch resets to the defaults and delays the start by the minimum off time; a corrupted magic word is reported as a CRC failure too |
 | `defrost_limits.scn` | the duty cycle limit (`defc`) blocks a defrost while the compressor runs too much; a pending defrost is cancelled and the runtime reset when the compressor stays off longer than the defrost duration |
@@ -92,7 +93,6 @@ Each of these scenarios describes the expected behaviour for a known firmware is
 
 | Scenario | Expected behaviour | Today | Pinned in |
 |---|---|---|---|
-| `remote_speed_first.scn` | a speed command (`c 1`..`c 10`) as the first remote command keeps the compressor in the state the thermostat set | remote control starts with the compressor off | `remote.scn` |
 | `remote_speed_override.scn` | while remote control is active, the duty cycle based speed adjustment leaves the remote speed alone | the speed adjustment overrides it within a minute | - |
 
 Each was checked both ways: it fails on today's firmware at the issue, and it passes on a scratch firmware with a prototype fix (where only the "pinned in" scenarios fail). Scenarios wait for the end of the boot output with the last help line (`0 RPM:   0 / 255  (0%)`), not with the CRC message, so they do not depend on that issue.

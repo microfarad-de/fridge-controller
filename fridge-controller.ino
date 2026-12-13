@@ -1082,6 +1082,11 @@ int cmdControl (int argc, char **argv)
   }
   // 1..10: Set speed
   else if (value <= 10) {
+    // Entering remote control with a speed command: keep the compressor in the
+    // state the thermostat input set
+    if (!S.remoteControl) {
+      S.remoteOn = S.inputEnabled;
+    }
     S.remotePwm = map(value, 1, 10, Nvm.minRpmPwm, Nvm.maxRpmPwm);
   }
   // 11: Compressor on

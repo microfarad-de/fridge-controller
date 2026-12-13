@@ -158,7 +158,7 @@ Remote control of the fridge is achieved through a set of commands:
 | `c 23`        | Enable periodic defrost (stored in EEPROM)   |
 | `c 30`        | Request system status information            |
 
-Sending any command between `c 0` and `c 11` automatically enables remote operation. While in this mode, the fridge controller ignores the RML10 relay signal and relies solely on remote commands to operate the compressor. If no command in this range is received within a predetermined timeout, remote operation is disabled and the controller reverts to local operation based on the RML10 relay signal.
+Sending any command between `c 0` and `c 11` automatically enables remote operation. When remote operation is enabled by a speed command (`c 1`..`c 10`), the compressor keeps the on/off state the RML10 relay signal had at that moment. While in this mode, the fridge controller ignores the RML10 relay signal and relies solely on remote commands to operate the compressor. If no command in this range is received within a predetermined timeout, remote operation is disabled and the controller reverts to local operation based on the RML10 relay signal.
 
 The Node-RED flow provides several key functions, including:
 

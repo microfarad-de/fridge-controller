@@ -1,0 +1,51 @@
+# Regression test: a speed command (c 1..c 10) as the first remote command enables remote
+# control and keeps the compressor in the state the thermostat input set: running stays
+# running, off stays off. Before the fix remote control started with the compressor off
+# (remoteOn false), so a running compressor stopped after the minimum on time although
+# the thermostat requested cooling.
+
+run until serial 0 RPM:   0 / 255  (0%) max 5s
+run 1s
+
+# Thermostat requests cooling: the compressor keeps running
+input on
+run until compressor on max 5s
+expect status remote 0
+expect status inputEnabled 1
+send c 5
+expect reply ok 5
+expect status remote 1
+expect status inputEnabled 1            # before the fix: 0
+run 10min                               # past the minimum on time
+expect compressor on
+
+# Remote control ends (c 12), the thermostat input goes off: back to local control, off
+send c 12
+expect reply ok 12
+expect status remote 0
+input off
+run until compressor off max 5s
+
+# Thermostat off: a speed command as the first command keeps the compressor off, also
+# when the thermostat requests cooling later (remote control ignores the input)
+run 4min                                # past the minimum off time
+send c 5
+expect reply ok 5
+expect status remote 1
+expect status inputEnabled 0
+input on
+run 10s
+expect compressor off
+
+# A speed command within remote control does not change the on/off state
+send c 11
+expect reply ok 11
+run until compressor on max 5s
+send c 3
+expect reply ok 3
+expect status inputEnabled 1
+send c 0
+expect reply ok 0
+send c 7
+expect reply ok 7
+expect status inputEnabled 0
