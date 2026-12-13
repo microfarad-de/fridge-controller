@@ -1,0 +1,50 @@
+# Soft start (setPwm): a higher speed (lower PWM value) is approached in steps of 5
+# every 10 s (SPEED_RAMPUP_RATE, SPEED_RAMPUP_PERIOD_S), the first step at once.
+# Lower speeds and stops are applied at once. After a stop the ramp starts again
+# one step above minimum RPM (195).
+
+run 7s
+send c 11                               # remote control: compressor on
+run until compressor on max 5s
+expect pwm 190
+run 300s
+send c 11                               # keep remote control alive (10 min timeout)
+run 310s                                # speed lock released after 10 min on
+expect status speedLock 0
+
+# Max RPM requested: ramp 190 -> 75 in 23 steps
+send c 10
+run 1s
+expect pwm 185
+run 10s
+expect pwm 180
+run 10s
+expect pwm 175
+expect status targetPwm 75
+run 200s                                # 23 steps after the request
+expect pwm 75
+
+# Slower is applied at once
+send c 1
+run 1s
+expect pwm 190
+
+# Faster again ramps
+send c 5                                # 139
+run 1s
+expect pwm 185
+run until pwm 139 139 max 120s
+
+# A stop is immediate (minimum on time is over)
+send c 0
+run 1s
+expect compressor off
+
+# Restart after the minimum off time: the ramp starts from 195, first step 190,
+# towards the saved speed 139
+send c 11
+run until compressor on max 4min
+expect pwm 190
+run 10s
+expect pwm 185
+run until pwm 139 139 max 120s

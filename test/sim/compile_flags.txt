@@ -1,0 +1,4 @@
+-std=gnu11
+-Isimavr/simavr/sim
+-Isimavr/simavr
+-I/opt/homebrew/include

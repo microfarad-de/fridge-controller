@@ -1,0 +1,90 @@
+# Defrost (defrostManager) with short settings: start after 6 min of runtime (defr 1),
+# duty cycle limit 100 % (defc 100), 5 min defrost (defd 5), 10 min duty cycle window.
+# States reported in "defrost": 0 off, 2 waiting for the next switch-off, 1 active,
+# -1 disabled. During a defrost the compressor is held off; at its end the next run
+# is at maximum speed. Then the remote commands of the Node-RED flow: c 21 start,
+# c 20 stop, c 22 / c 23 disable / enable (stored in EEPROM).
+
+run until serial resetting EEPROM contents... max 5s
+run 1s
+send defr 1
+run until serial Defrost start runtime = 0h 6m max 2s
+send defc 100
+run until serial Defrost max duty cycle = 100% max 2s
+send defd 5
+run until serial Defrost duration = 5m max 2s
+send duty 10
+run until serial Duty cycle meas duration = 10m max 2s
+expect status defrost 0
+
+input on
+run until compressor on max 5s
+run 340s                                # runtime ~5:40
+expect status defrost 0
+expect status runtime 330 350
+run 30s                                 # runtime ~6:10
+expect status defrost 2
+expect compressor on                    # waits for the next switch-off
+
+# Switch-off starts the defrost. A cooling request is ignored for 5 min (longer than
+# the 3 min minimum off time); the runtime counts back down to 0.
+run 330s                                # 12 min on: speed lock off, duty window full
+input off
+run until compressor off max 5s
+expect status defrost 1
+input on
+run 240s
+expect compressor off
+expect status defrost 1
+expect status runtime 100 130          # 360 s at the start, minus 1 s per defrost second
+run until compressor on max 70s
+expect status defrost 0
+expect status runtime 0 5
+send t
+run until serial Defrost 0 max 5s
+expect serial Defrost 1
+
+# After the defrost the compressor runs at maximum speed
+run 5s
+expect status savedPwm 75
+run until pwm 75 75 max 4min
+
+# Remote: the flow is in remote control (c 11) and starts a defrost with c 21
+send c 11
+expect reply ok 11
+send c 21
+expect reply ok 21
+expect status defrost 2
+send c 20                               # stop it again (flow: temperature surge)
+expect reply ok 20
+expect status defrost 0
+send c 21
+expect reply ok 21
+expect status defrost 2
+send c 0                                # switch-off at the end of the minimum on time
+expect reply ok 0
+expect status defrost 2
+run until compressor off max 6min
+expect status defrost 1
+send c 20                               # stop an active defrost
+expect reply ok 20
+expect status defrost 0
+send c 11
+expect reply ok 11
+run until compressor on max 4min        # minimum off time only
+
+# c 22 disables the periodic defrost (negative duration in EEPROM), c 21 is ignored then;
+# c 23 enables it again
+send c 22
+expect reply ok 22
+expect status defrost -1
+expect nvm defrostDurationM -5
+expect nvm-crc ok
+send c 21
+expect reply ok 21
+expect status defrost -1
+send c 23
+expect reply ok 23
+expect status defrost 0
+expect nvm defrostDurationM 5
+expect nvm-crc ok

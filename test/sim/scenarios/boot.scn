@@ -1,0 +1,65 @@
+# Power-up with a blank EEPROM: the banner and help are printed, the default
+# configuration is written with a valid CRC, the compressor stays off and the LED
+# shows "no cooling request, compressor off" (200 ms on / 2800 ms off).
+
+run until serial F R I D G E  C O N T R O L L E R max 2s
+run until serial PWM range for Secop BD35F max 5s
+expect compressor off
+expect pwm 0
+
+# Blank EEPROM: defaults written. Known issue (PLAN.md finding 7): the first CRC
+# check at boot reports a failure although the defaults were just written.
+# Printed after the help screen (about 1.5 s at 9600 baud).
+run until serial EEPROM CRC check failed - resetting EEPROM contents... max 5s
+run 1s                                  # boot output complete: status replies are clean JSON
+expect nvm-crc ok
+expect nvm magicWord -559038737       # 0xDEADBEEF
+expect nvm minOnDurationM 9
+expect nvm minOffDurationM 3
+expect nvm minRpmPwm 190
+expect nvm maxRpmPwm 75
+expect nvm traceLevel 1
+expect nvm speedTargetDuty 85
+expect nvm speedHysteresis 15
+expect nvm speedAdjustRate 5
+expect nvm defrostStartRt 0
+expect nvm defrostMaxDc 70
+expect nvm defrostDurationM 60
+expect nvm dutyMeasSamples 60
+
+# Initial state: STATE_OFF (2) without the minimum off wait, speed lock on
+expect status state 2
+expect status inputEnabled 0
+expect status speedLock 1
+expect status remote 0
+expect status defrost 0
+expect status savedPwm 190
+expect status targetPwm 0
+expect status outputPwm 0
+expect status minRpmPwm 190
+expect status maxRpmPwm 75
+expect status dutyCycle 0
+
+run 10s
+expect led blink 200 2800
+
+# The configuration printout
+send r
+run until serial CRC max 2s
+expect serial Min on duration    = 9m
+expect serial PWM at min RPM     = 190
+expect serial Defrost duration   = 60m
+
+# The trace log records the power-up
+send t
+run until serial Power on max 5s
+
+# A reboot keeps the configuration and has no CRC failure
+send ond 5
+run until serial Min on duration = 5m max 2s
+reboot
+run until serial F R I D G E max 2s
+run 5s
+expect no-serial EEPROM CRC check failed
+expect nvm minOnDurationM 5
+expect nvm-crc ok

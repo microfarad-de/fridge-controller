@@ -216,6 +216,7 @@ This project can be compiled from command line using a makefile. Following are t
 * Upload to Arduino board: `make upload`
 * Connect to the serial console: `make serial`
 * To generate the release archive: `make release`
+* Run the regression tests on a simulated ATmega328P: `make test` (setup and details in [test/README.md](test/README.md))
 
 Prior to uploading the firmware, please ensure that the following parameaters are configured correctly in `Makefile`:
 

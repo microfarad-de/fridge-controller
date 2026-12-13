@@ -23,7 +23,7 @@ else
   sed -i -e "s/.* * Version:.*/ * Version: $version/" "$dir_name.ino"
   sed -i -e "s/.* * Date:.*/ * Date:    $(date '+%B %d, %Y')/" "$dir_name.ino"
   rm -rf "$dir_name.ino-e"
-  cd .. && zip -r "$dir_name/$dir_name-$version-full.zip" "$dir_name" -x '*.git*' '*.vscode*' '*private*' '*build-*' '*.DS_Store*'
+  cd .. && zip -r "$dir_name/$dir_name-$version-full.zip" "$dir_name" -x '*.git*' '*.vscode*' '*.claude*' '*test/build*' '*private*' '*build-*' '*.DS_Store*'
 fi
 
 exit 0

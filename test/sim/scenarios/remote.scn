@@ -1,0 +1,147 @@
+# Remote control as used by the Node-RED fridge flow (github.com/microfarad-de/inetbox2mqtt,
+# node-red/flows.json, tab "Fridge", function ControlLoop). Every 20 s the flow sends one
+# command through nastia-server's serial-command ("c N" + CR LF) and runs JSON.parse on
+# all the output: each reply must be exactly one JSON object with "ok": N, otherwise the
+# flow retransmits. Commands: c 30 status poll, c 11 / c 0 on/off (repeated every 2 min
+# as a ping that keeps remote control alive), c 2..c 10 speed, c 20..c 23 defrost
+# (defrost.scn). expect reply checks the JSON; the thermostat input stays off here.
+
+run until serial resetting EEPROM contents... max 5s
+run 1s
+
+# Status poll: every key the flow reads; c 30 does not enable remote control
+send c 30
+expect reply ok 30
+expect reply state 2
+expect reply inputEnabled 0
+expect reply speedLock 1
+expect reply remote 0
+expect reply runtime 0
+expect reply defrost 0
+expect reply savedPwm 190
+expect reply targetPwm 0
+expect reply outputPwm 0
+expect reply minRpmPwm 190
+expect reply maxRpmPwm 75
+expect reply stateDuration 0 30
+expect reply dutyCycle 0
+
+# c 11: remote control on, compressor on at once (no debounce), thermostat input ignored
+send c 11
+expect reply ok 11
+expect compressor on
+expect status remote 1
+expect status inputEnabled 1
+
+# c 0 within the minimum on time: off at 9 min
+send c 0
+expect reply ok 0
+run 5s
+expect status inputEnabled 0
+expect compressor on
+run until compressor off max 9min
+
+# c 11 again: on after the minimum off time (3 min)
+send c 11
+expect reply ok 11
+run 150s
+expect compressor off
+run until compressor on max 40s
+
+# The flow's ping (c 11 every 2 min) keeps remote control alive beyond the 10 min timeout
+run 2min
+send c 11
+expect reply ok 11
+run 2min
+send c 11
+expect reply ok 11
+run 2min
+send c 11
+expect reply ok 11
+run 2min
+send c 11
+expect reply ok 11
+run 2min
+send c 11
+expect reply ok 11
+expect status remote 1
+expect status speedLock 0               # 10 min on
+
+# Speed c 2..c 10 (the flow never sends c 1). The flow predicts the PWM with
+# trunc((i - 1) * (maxRpmPwm - minRpmPwm) / 9) + minRpmPwm from the status values.
+send c 2
+expect reply ok 2
+expect status savedPwm 178
+send c 3
+expect reply ok 3
+expect status savedPwm 165
+send c 4
+expect reply ok 4
+expect status savedPwm 152
+send c 5
+expect reply ok 5
+expect status savedPwm 139
+send c 6
+expect reply ok 6
+expect status savedPwm 127
+send c 7
+expect reply ok 7
+expect status savedPwm 114
+send c 8
+expect reply ok 8
+expect status savedPwm 101
+send c 9
+expect reply ok 9
+expect status savedPwm 88
+send c 10
+expect reply ok 10
+expect status savedPwm 75
+expect status targetPwm 75
+run until pwm 75 75 max 4min            # soft start ramp
+
+# c 1 (minimum speed) is applied at once
+send c 1
+expect reply ok 1
+expect pwm 190
+
+# No command for 10 min: back to the thermostat input (off), compressor off
+run 590s
+expect status remote 1
+run 15s
+expect status remote 0
+run until compressor off max 5s
+
+# c 12 ends remote control at once
+send c 11
+expect reply ok 11
+expect status remote 1
+send c 12
+expect reply ok 12
+expect status remote 0
+
+# Errors are JSON objects too: missing argument, unknown command
+send c
+expect reply error 1
+send c 1 2
+expect reply error 1
+send c 13
+expect reply error 2
+send c 99
+expect reply error 2
+
+# Known issue (PLAN.md finding 3): a speed command as the first command enables remote
+# control with the compressor off, although the thermostat requests cooling
+input on
+run until compressor on max 4min
+send c 5
+expect reply ok 5
+expect status remote 1
+expect status inputEnabled 0
+
+# Known issue (PLAN.md finding 2): a non-numeric argument counts as 0 (compressor off)
+send c 11
+expect reply ok 11
+expect status inputEnabled 1
+send c abc
+expect reply ok 0
+expect status inputEnabled 0

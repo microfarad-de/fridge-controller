@@ -1,0 +1,54 @@
+# Speed adjustment (speedManager), with a 10 min duty cycle window (duty 10) and the
+# defaults: target 85 %, hysteresis 15 %, 5 PWM steps per minute.
+# Running with the duty cycle above the target: faster by one step per minute, until
+# maxRpmPwm (75). Off with the duty cycle below 70 %: slower by one step per minute.
+# Note (PLAN.md finding 1): the README describes the directions the other way round.
+# Steps happen once a minute from the moment the speed lock is released; the checks
+# are placed between steps.
+
+run 5s
+send duty 10
+run until serial Duty cycle meas duration = 10m max 2s
+input on
+run until compressor on max 5s
+
+run 590s                                # 9:50: speed lock still on
+expect status savedPwm 190
+run 40s                                 # 10:30: lock off, first step at once
+expect status speedLock 0
+expect status dutyCycle 90 100
+expect status savedPwm 185
+expect pwm 185
+run 300s                                # 15:30: 5 more steps
+expect status savedPwm 160
+expect pwm 160
+run 1080s                               # 33:30: 23 steps, max RPM reached
+expect status savedPwm 75
+expect pwm 75
+run 120s                                # stays at the limit
+expect status savedPwm 75
+
+# Off: the duty cycle falls 10 % per minute in a 10 min window. No change while it
+# is still >= 70 %, then slower by one step per minute.
+input off
+run 5s
+expect compressor off
+run 145s                                # off 2:30, duty cycle ~75 %
+expect status savedPwm 75
+run 450s                                # off 10:00
+expect status dutyCycle 0 10
+expect status savedPwm 100 115
+
+# A restart (less than 20 min off: no speed lock) runs at the saved speed; with the
+# duty cycle now low the speed is held
+input on
+run until compressor on max 10s
+run 180s
+expect status speedLock 0
+expect status savedPwm 100 115
+expect pwm 100 115
+
+# spdr 0 disables the speed adjustment and resets the saved speed to minimum RPM
+send spdr 0
+run until serial Speed adjust rate = 0/m max 2s
+expect status savedPwm 190

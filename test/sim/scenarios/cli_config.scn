@@ -1,0 +1,108 @@
+# Configuration over the serial CLI: every setter confirms the value, stores it in
+# EEPROM with a valid CRC, and the value survives a reboot. Out-of-range values are
+# replaced with the default and 8-bit arguments wrap around (today's behaviour,
+# PLAN.md finding 2). Also the on/off commands.
+
+run until serial resetting EEPROM contents... max 5s
+run 1s
+
+# Each value is checked in EEPROM right after its command: a later setter writes the
+# whole configuration and would hide a setter that does not write
+send ond 5
+run until serial Min on duration = 5m max 2s
+expect nvm minOnDurationM 5
+send offd 4
+run until serial Min off duration = 4m max 2s
+expect nvm minOffDurationM 4
+send pwml 200
+run until serial PWM duty cycle at min RPM = 200 max 2s
+expect nvm minRpmPwm 200
+send pwmh 60
+run until serial PWM duty cycle at max RPM = 60 max 2s
+expect nvm maxRpmPwm 60
+send spdc 80
+run until serial Speed target duty cycle = 80% max 2s
+expect nvm speedTargetDuty 80
+send spdh 10
+run until serial Speed hysteresis = 10% max 2s
+expect nvm speedHysteresis 10
+send spdr 3
+run until serial Speed adjust rate = 3/m max 2s
+expect nvm speedAdjustRate 3
+send defr 25
+run until serial Defrost start runtime = 2h 30m max 2s
+expect nvm defrostStartRt 25
+send defc 60
+run until serial Defrost max duty cycle = 60% max 2s
+expect nvm defrostMaxDc 60
+send defd 30
+run until serial Defrost duration = 30m max 2s
+expect nvm defrostDurationM 30
+send duty 90
+run until serial Duty cycle meas duration = 90m max 2s
+expect nvm dutyMeasSamples 90
+send t 2
+run until serial Trace level = 2 max 2s
+expect nvm traceLevel 2
+expect nvm-crc ok
+expect status minRpmPwm 200
+expect status maxRpmPwm 60
+
+# All values survive a reboot
+reboot
+run until serial F R I D G E max 2s
+run 5s
+send r
+run until serial CRC PASS max 3s
+expect serial Min on duration    = 5m
+expect serial Min off duration   = 4m
+expect serial PWM at min RPM     = 200
+expect serial PWM at max RPM     = 60
+expect serial Speed target DC    = 80%
+expect serial Speed hysteresis   = 10%
+expect serial Speed adjust rate  = 3/m
+expect serial Def start runtime  = 2h 30m
+expect serial Def max duty cycle = 60%
+expect serial Def decrement step = 5s  # 25 * 360 s runtime / (30 * 60 s) defrost
+expect serial Defrost duration   = 30m
+expect serial Duty meas duration = 90m
+expect serial Trace level        = 2
+
+# Out of range: replaced with the default
+send ond 61
+run until serial Min on duration = 9m max 2s
+send spdc 40
+run until serial Speed target duty cycle = 85% max 2s
+send spdh 41
+run until serial Speed hysteresis = 15% max 2s
+send duty 9
+run until serial Duty cycle meas duration = 60m max 2s
+send pwmh 201                           # above the min RPM value 200: default 75
+run until serial PWM duty cycle at max RPM = 75 max 2s
+send pwml 50                            # below the max RPM value: max set to 50
+run until serial PWM duty cycle at min RPM = 50 max 2s
+expect nvm maxRpmPwm 50
+expect nvm-crc ok
+
+# Known issue (finding 2): arguments wrap at 8 bits and are not range-checked
+send ond 300                            # uint8_t: 300 - 256 = 44, within 0..60, accepted
+run until serial Min on duration = 44m max 2s
+send defd 200                           # int8_t: -56, a negative duration disables defrost
+run until serial Defrost duration = -56m max 2s
+expect status defrost -1
+
+# CLI on/off: the compressor follows the command until the thermostat input takes over
+send ond 1
+run until serial Min on duration = 1m max 2s
+send on
+run until serial Compressor on max 2s
+run 2s
+expect compressor on
+run until compressor off max 70s        # input off: off after the minimum on time
+input on
+run until compressor on max 5min
+send off
+run until serial Compressor off max 2s
+run 2s
+expect compressor off
+run until compressor on max 5min        # input on: on again after the minimum off time

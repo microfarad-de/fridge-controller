@@ -1,0 +1,49 @@
+# Speed lock: the compressor runs at minimum speed until it has been on for 10 min
+# (SPEED_LOCK_OFF_DELAY_M); after 20 min off (SPEED_LOCK_ON_DELAY_M) the lock is
+# engaged again and the saved speed is reset to minimum RPM.
+
+run 7s
+expect status speedLock 1
+input on
+run until compressor on max 2s
+expect pwm 190
+expect pwm-frequency 1955 1965          # 8 MHz / (8 * 510) = 1960.8 Hz
+
+run 590s                                # 9:50 after the start
+expect status speedLock 1
+run 20s                                 # 10:10
+expect status speedLock 0
+
+# A remote speed command is applied now that the lock is off (c 10 = max RPM)
+send c 11
+run until serial "ok": 11 max 2s
+send c 10
+run until serial "ok": 10 max 2s
+run 2s
+expect status savedPwm 75
+
+# Off for 19:50: still unlocked, the saved speed is kept. The thermostat input goes
+# off too: after the remote timeout (10 min) the firmware follows the input again.
+input off
+send c 0
+run 5s
+expect compressor off
+run 1185s
+expect status speedLock 0
+expect status savedPwm 75
+send c 0                                # keep remote control alive (10 min timeout)
+
+# 20 min off: locked, saved speed back to minimum RPM
+run 20s
+expect status speedLock 1
+expect status savedPwm 190
+
+# A speed command while locked is not applied
+send c 10
+run 2s
+expect status savedPwm 190
+
+# The next start runs at minimum speed
+send c 11
+run until compressor on max 5s
+expect pwm 190

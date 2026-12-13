@@ -1,0 +1,61 @@
+# Thermostat control with the defaults: 1 s input debounce, minimum on time 9 min,
+# minimum off time 3 min. The first start after power-up has no off wait.
+# LED: no request + off 200/2800 ms, request + off 200/800 ms,
+#      request + running steady on, no request + running 800/200 ms.
+
+run 7s                                  # two full blink periods after boot
+expect compressor off
+expect led blink 200 2800
+
+# Debounce: the request must be stable for 1 s
+input on
+run 900ms
+expect compressor off
+run until compressor on max 300ms
+expect pwm 190                          # minimum speed (speed lock)
+expect status state 4                   # STATE_ON_WAIT
+expect status inputEnabled 1
+run 4s
+expect led on
+
+# A short drop of the request is ignored
+input off
+run 800ms
+input on
+run 2s
+expect status inputEnabled 1
+
+# Request ends after 2 min: the compressor keeps running until 9 min
+run 2min
+input off
+run 5s                                  # two full blink periods after the pattern change
+expect led blink 800 200                # before the status query: printing the reply
+                                        # blocks the loop for ~250 ms and stretches a phase
+expect status inputEnabled 0
+expect compressor on
+run 390s                                # ~8:50 after the start (status queries take ~1 s each)
+expect compressor on
+run 25s                                 # past 9:00
+expect compressor off
+expect status state 1                   # STATE_OFF_WAIT
+
+# New request right away: the compressor stays off until 3 min after it stopped
+input on
+run 5s
+expect led blink 200 800
+run 160s
+expect compressor off
+run 30s
+expect compressor on
+expect status state 4
+
+# Request ends after the minimum on time: off at once (after the debounce)
+run 10min
+expect status state 5                   # STATE_ON
+input off
+run 900ms
+expect compressor on
+run 300ms
+expect compressor off
+run 10s
+expect led blink 200 2800

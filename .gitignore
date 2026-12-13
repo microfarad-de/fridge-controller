@@ -6,3 +6,5 @@ private
 *-full*
 fridge-controller*
 .cache
+test/build
+.claude

@@ -1,0 +1,32 @@
+# Every Arduino pin is configured, none floats: D11 (compressor PWM) and D13 (LED)
+# are outputs, D12 (thermostat input) and all unused pins are inputs with pull-up.
+# D0/D1 belong to the UART while Serial is enabled; their registers read input-pullup.
+
+run 2s
+expect pin D0  input-pullup
+expect pin D1  input-pullup
+expect pin D2  input-pullup
+expect pin D3  input-pullup
+expect pin D4  input-pullup
+expect pin D5  input-pullup
+expect pin D6  input-pullup
+expect pin D7  input-pullup
+expect pin D8  input-pullup
+expect pin D9  input-pullup
+expect pin D10 input-pullup
+expect pin D11 output
+expect pin D12 input-pullup
+expect pin D13 output
+expect pin A0  input-pullup
+expect pin A1  input-pullup
+expect pin A2  input-pullup
+expect pin A3  input-pullup
+expect pin A4  input-pullup
+expect pin A5  input-pullup
+
+# unchanged while the compressor runs
+input on
+run until compressor on max 5s
+expect pin D11 output
+expect pin D12 input-pullup
+expect pin D13 output

@@ -19,3 +19,7 @@
 [submodule "src/MathMf"]
 	path = src/MathMf
 	url = ssh://git@github.com/arduino-library/MathMf
+[submodule "test/sim/simavr"]
+	path = test/sim/simavr
+	url = ssh://git@github.com/microfarad-de/simavr
+	branch = timer-fixes

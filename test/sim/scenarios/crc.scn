@@ -1,0 +1,33 @@
+# EEPROM configuration check: the firmware re-reads the configuration at every
+# compressor start. A change with a valid CRC takes effect there without a reboot.
+# A CRC mismatch resets the configuration to the defaults and skips that start (the
+# compressor waits for the minimum off time and starts with the defaults).
+
+run until serial resetting EEPROM contents... max 5s
+run 1s
+
+# Valid change, picked up at the next start: minimum on time 2 min instead of 9
+nvm minOnDurationM 2
+expect nvm-crc ok
+input on
+run until compressor on max 5s
+input off
+run 115s
+expect compressor on
+run until compressor off max 10s
+
+# Corrupted configuration (no CRC update)
+nvm minOffDurationM 10 nocrc
+expect nvm-crc bad
+mark                                    # look for the CRC message from here on
+input on
+run until serial EEPROM CRC check failed - resetting EEPROM contents... max 5min
+run 2s
+expect compressor off
+expect nvm-crc ok
+expect nvm minOnDurationM 9
+expect nvm minOffDurationM 3
+expect status state 1                   # STATE_OFF_WAIT: the failed start counts as a stop
+run until compressor on max 190s        # minimum off time (default 3 min)
+send t
+run until serial CRC FAIL max 5s
