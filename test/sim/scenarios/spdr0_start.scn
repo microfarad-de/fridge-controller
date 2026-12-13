@@ -1,0 +1,37 @@
+# Regression test: with the speed adjustment disabled (spdr 0) a start must begin at
+# minimum RPM and ramp to a saved high speed (soft_start.scn). A speed set remotely while
+# the compressor is off is kept for up to 20 min (until the speed lock resets it). Before
+# the fix setPwm () skipped the soft start with spdr 0, so the next start went from 0
+# straight to maximum RPM, which can damage the compressor.
+
+run until serial resetting EEPROM contents... max 5s
+run 1s
+send spdr 0
+run until serial Speed adjust rate = 0/m max 2s
+
+send c 11                               # remote control: compressor on
+run until compressor on max 5s
+run 300s
+send c 11                               # keep remote control alive (10 min timeout)
+run 310s                                # speed lock released after 10 min on
+expect status speedLock 0
+
+# Off, then maximum RPM requested while off: stored, applied at the next start
+send c 0
+expect reply ok 0
+run until compressor off max 5s
+send c 10
+expect reply ok 10
+expect status savedPwm 75
+expect compressor off
+
+# Start after the minimum off time (well within the 20 min before the speed lock):
+# must start at minimum RPM (190) and ramp, not at 75
+send c 11
+expect reply ok 11
+run until compressor on max 4min
+expect status speedLock 0
+expect pwm 185 190
+run 10s
+expect pwm 180 190
+run until pwm 75 75 max 4min

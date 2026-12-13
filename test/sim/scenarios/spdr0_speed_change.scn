@@ -1,0 +1,26 @@
+# Regression test: with the speed adjustment disabled (spdr 0) a remote speed command
+# must still ramp (5 PWM steps per 10 s, soft_start.scn). Before the fix setPwm ()
+# skipped the soft start with spdr 0 and jumped from minimum to maximum RPM at once,
+# which can damage the compressor.
+
+run until serial resetting EEPROM contents... max 5s
+run 1s
+send spdr 0
+run until serial Speed adjust rate = 0/m max 2s
+
+send c 11                               # remote control: compressor on
+run until compressor on max 5s
+expect pwm 190
+run 300s
+send c 11                               # keep remote control alive (10 min timeout)
+run 310s                                # speed lock released after 10 min on
+expect status speedLock 0
+
+# Maximum RPM requested while running: must ramp 190 -> 185 -> 180 ..., not jump to 75
+send c 10
+expect reply ok 10
+expect status savedPwm 75
+expect pwm 185 190
+run 10s
+expect pwm 180 185
+run until pwm 75 75 max 4min

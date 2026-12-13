@@ -28,14 +28,14 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  *
- * Version: 3.9.7
- * Date:    August 06, 2026
+ * Version: 3.9.8
+ * Date:    December 13, 2026
  */
 
 
 #define VERSION_MAJOR 3  // Major version
 #define VERSION_MINOR 9  // Minor version
-#define VERSION_MAINT 7  // Maintenance version
+#define VERSION_MAINT 8  // Maintenance version
 
 
 #include <Arduino.h>
@@ -548,14 +548,10 @@ void setPwm (void)
   uint32_t ts = millis();
 
   if (S.targetPwm != S.pwm) {
-    // Speed adjust disabled
-    if (0 == Nvm.speedAdjustRate) {
-      S.pwm = S.targetPwm;
-      analogWrite(OUTPUT_PIN, S.pwm);
-      lastPwm = S.pwm;
-    }
     // Stop
-    else if (0 == S.targetPwm) {
+    // The soft rampup applies also with the speed adjustment disabled (spdr 0):
+    // a speed jump can damage the compressor
+    if (0 == S.targetPwm) {
       DEBUG(Serial.println("Stop"));
       S.pwm = 0;
       analogWrite(OUTPUT_PIN, 0);

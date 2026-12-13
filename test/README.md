@@ -7,7 +7,7 @@ System tests that run the firmware on a simulated ATmega328P (simavr), driven by
 | `make test` (repo root) | builds the firmware, then runs all scenarios in `sim/scenarios/` | ~15 s |
 | `make -C test system` | the scenarios against the ELF already built in `build-pro-8MHzatmega328/` | ~13 s |
 
-The simulation runs about 300 times faster than real time: the 10 scenarios cover 3.5 simulated hours.
+The simulation runs about 300 times faster than real time: the 12 scenarios cover 4 simulated hours.
 
 ## Setup (once)
 
@@ -64,6 +64,7 @@ FAIL  on_off.scn (simulated 549 s in 2.1 s)
 | `boot.scn` | blank EEPROM: banner and help, defaults written with a valid CRC (and the spurious CRC failure message, finding 7), initial status, LED pattern, trace log, a setting survives a reboot |
 | `on_off.scn` | 1 s input debounce, minimum on 9 min and off 3 min, first start without the off wait, the four LED patterns |
 | `soft_start.scn` | faster speeds ramp 5 PWM steps per 10 s, slower speeds and stops are immediate, ramp restarts from 195 after a stop |
+| `spdr0_speed_change.scn`, `spdr0_start.scn` | the soft start also applies with the speed adjustment disabled (`spdr 0`): a remote speed change while running and a start at a saved high speed both ramp (regression tests for the fixed speed jump) |
 | `speed_lock.scn` | minimum speed until 10 min on, lock again after 20 min off (saved speed reset), speed commands ignored while locked, PWM frequency 1960.8 Hz |
 | `speed_adjust.scn` | duty cycle above target: faster by one step per minute down to `maxRpmPwm`; off below target minus hysteresis: slower by one step per minute; `spdr 0` |
 | `defrost.scn` | runtime and duty cycle start a defrost at the next switch-off (states 0, 2, 1), compressor held off for the defrost time, maximum speed afterwards; `c 20`..`c 23` |
