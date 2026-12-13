@@ -8,7 +8,7 @@ System tests that run the firmware on a simulated ATmega328P (simavr), driven by
 | `make -C test system` | the scenarios against the ELF already built in `build-pro-8MHzatmega328/` | ~47 s |
 | `make -C test issues` | the open-issue scenarios in `sim/scenarios/issues/`, which fail until their issue is fixed | ~4 s |
 
-The simulation runs about 300 times faster than real time: the 20 scenarios cover 10.6 simulated hours. They run in parallel; the wall time is set by `duty_wrap.scn` (3.2 simulated hours, ~42 s).
+The simulation runs about 300 times faster than real time: the 22 scenarios cover 11 simulated hours. They run in parallel; the wall time is set by `duty_wrap.scn` (3.2 simulated hours, ~42 s).
 
 ## Setup (once)
 
@@ -78,6 +78,8 @@ FAIL  on_off.scn (simulated 549 s in 2.1 s)
 | `duty_wrap.scn` | duty cycle averages with the default 60 min window before and after the ring buffer wraps (~121 min uptime), computed by hand from an on/off pattern |
 | `duty_wrap_running.scn` | the wrap while the compressor runs: no stray write into the following state (remote control stays off) |
 | `speed_min_limit.scn` | the speed decrease stops exactly at minimum RPM (190), also when a step would overshoot it |
+| `pwm_range_change.scn` | after `pwmh`/`pwml` the saved speed and the running output are within the new range at once; a faster speed is reached with the soft start (regression test for the fixed missing clamp) |
+| `pwm_range_pending.scn` | a remote speed command kept pending by the speed lock is clamped to a PWM range changed in the meantime |
 | `cli_errors.scn` | the status screen (`s`); setters without an argument are ignored without a reply; unknown command; trace level 0 stops logging, 1 resumes it |
 | `nvm_repair.scn` | out-of-range values of the remaining fields fall back to their defaults through the CLI; one out-of-range field found at boot resets the whole configuration |
 
@@ -92,7 +94,6 @@ Each of these scenarios describes the expected behaviour for a known firmware is
 | `remote_speed_first.scn` | a speed command (`c 1`..`c 10`) as the first remote command keeps the compressor in the state the thermostat set | remote control starts with the compressor off | `remote.scn` |
 | `remote_speed_override.scn` | while remote control is active, the duty cycle based speed adjustment leaves the remote speed alone | the speed adjustment overrides it within a minute | - |
 | `nvm_boot_repair.scn` | one out-of-range field read at boot falls back to its default, the other settings are kept | the whole configuration is reset | `nvm_repair.scn` |
-| `pwm_range_change.scn` | after `pwmh`/`pwml` the saved speed and the output are within the new range at once (a faster speed with the soft start) | they stay outside until the next speed lock reset | - |
 
 Each was checked both ways: it fails on today's firmware at the issue, and it passes on a scratch firmware with a prototype fix (where only the "pinned in" scenarios fail). Scenarios wait for the end of the boot output with the last help line (`0 RPM:   0 / 255  (0%)`), not with the CRC message, so they do not depend on that issue.
 

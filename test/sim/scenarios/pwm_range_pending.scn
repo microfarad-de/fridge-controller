@@ -1,0 +1,23 @@
+# A remote speed command sent while the speed lock is active is kept pending and applied
+# when the lock is released. A PWM range change in between must apply to it too:
+# the pending maximum speed (PWM 75) must become the new maximum (100), not 75.
+
+run until serial 0 RPM:   0 / 255  (0%) max 5s
+run 1s
+send c 11                               # remote control: compressor on, speed lock active
+run until compressor on max 5s
+send c 10                               # maximum RPM, pending until the lock is released
+expect reply ok 10
+expect status speedLock 1
+expect status savedPwm 190
+
+send pwmh 100                           # lower maximum RPM: PWM 100 is now the fastest
+run until serial PWM duty cycle at max RPM = 100 max 2s
+run 300s
+send c 11                               # keep remote control alive (10 min timeout)
+run 310s                                # speed lock released, pending speed applied
+expect status speedLock 0
+expect status savedPwm 100
+run until pwm 100 100 max 4min          # soft start ramp
+run 30s
+expect pwm 100

@@ -33,6 +33,7 @@ Secop BD35F compressor speed controller for a Dometic RML10 fridge retrofit. Ard
 - No pin is left uninitialized: unused pins are `INPUT_PULLUP` (set at the start of `setup ()`); `test/sim/scenarios/pins.scn` checks every pin.
 - RAM is at ~77 %: use `F("...")` for strings, no `String`, no heap, avoid `float`.
 - Every function has a comment header (`/* ... */`) directly above its definition.
+- Function declarations block at the top of the `.ino`: add a new declaration to the group it belongs to and keep that group's layout. The `cmd...` CLI handlers align their argument lists in one column (`int cmdSetMinRpmPwm        (int argc, char **argv);`); the `void` helpers use a single space (`void nvmWrite (void);`).
 
 ## Docs
 

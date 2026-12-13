@@ -222,6 +222,7 @@ uint8_t dutyCycleCalculate (void);
 void nvmValidate (void);
 void nvmRead (void);
 void nvmWrite (void);
+void clampSpeed (void);
 int cmdOn      (int argc, char **argv);
 int cmdOff     (int argc, char **argv);
 int cmdControl (int argc, char **argv);
@@ -1200,6 +1201,21 @@ int cmdSetMinOffDuration (int argc, char **argv)
 
 
 /*
+ * Keep the saved speed, the running compressor's target speed and a pending remote
+ * speed within the PWM range [maxRpmPwm, minRpmPwm] after the range has changed.
+ * A faster target is still approached with the soft rampup (setPwm).
+ */
+void clampSpeed (void)
+{
+  if (S.savedPwm > Nvm.minRpmPwm) S.savedPwm = Nvm.minRpmPwm;
+  if (S.savedPwm < Nvm.maxRpmPwm) S.savedPwm = Nvm.maxRpmPwm;
+  if (S.targetPwm > 0) S.targetPwm = S.savedPwm;
+  if (S.remotePwm > Nvm.minRpmPwm) S.remotePwm = Nvm.minRpmPwm;
+  if (S.remotePwm > 0 && S.remotePwm < Nvm.maxRpmPwm) S.remotePwm = Nvm.maxRpmPwm;
+}
+
+
+/*
  * Set the PWM duty cycle corresponding to minimum RPM
  */
 int cmdSetMinRpmPwm (int argc, char **argv)
@@ -1210,6 +1226,7 @@ int cmdSetMinRpmPwm (int argc, char **argv)
   uint8_t pwm   = atoi(argv[1]);
   Nvm.minRpmPwm = pwm;
   nvmWrite();
+  clampSpeed();
   Serial.print(F("PWM duty cycle at min RPM = "));
   Serial.println(Nvm.minRpmPwm, DEC);
   Serial.println("");
@@ -1218,7 +1235,7 @@ int cmdSetMinRpmPwm (int argc, char **argv)
 
 
 /*
- * Set the PWM duty cycle corresponding to minimum RPM
+ * Set the PWM duty cycle corresponding to maximum RPM
  */
 int cmdSetMaxRpmPwm (int argc, char **argv)
 {
@@ -1228,6 +1245,7 @@ int cmdSetMaxRpmPwm (int argc, char **argv)
   uint8_t pwm   = atoi(argv[1]);
   Nvm.maxRpmPwm = pwm;
   nvmWrite();
+  clampSpeed();
   Serial.print(F("PWM duty cycle at max RPM = "));
   Serial.println(Nvm.maxRpmPwm, DEC);
   Serial.println("");
