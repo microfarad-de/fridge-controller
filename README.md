@@ -63,11 +63,9 @@ The compressor speed ranges between 2000 and 3500 RPM and can be either controll
 
 As shown in the circuit diagram, the open collector design has been implemented using a TLP127 (LTV-252T) optocoupler connected between the common (C) and temperature sensor (T) compressor controller terminals.
 
-Since the exact 5 kHz frequency is not possible to configure out of the box, the PWM frequency of the analog output pin 11 has been configured to 1960.53 Hz. This has been achieved by configuring the clock select bits of Timer/Counter Control Register B (TCCR2B) to clkI/O / 8. Whereas this frequency is derived for an 8 MHz Arduino using the following formulas:
+Since the exact 5 kHz frequency is not possible to configure out of the box, the PWM frequency of the analog output pin 11 has been configured to 1960.78 Hz. This has been achieved by configuring the clock select bits of Timer/Counter Control Register B (TCCR2B) to clkI/O / 8. Timer/Counter 2 runs in phase correct PWM mode (as set up by the Arduino core), which counts up to 255 and back down to 0, so one PWM period lasts 510 timer clocks. For an 8 MHz Arduino:
 
-`clk_io = 8000000 / 255 = 31372.55 Hz`
-
-`pwm_frequency = clk_io / 8 = 1960.53 Hz`
+`pwm_frequency = clk_io / (prescaler * 510) = 8000000 / (8 * 510) = 1960.78 Hz`
 
 The TCCR2B clock select bits have been documented in the ATmega328P datasheet Section 22.11.2, Table 22-10 ([ATmega328P_Datasheet_201611.pdf](https://raw.githubusercontent.com/microfarad-de/fridge-controller/master/doc/ATmega328P_Datasheet_201611.pdf)):
 
@@ -94,12 +92,16 @@ The chosen PWM frequency has proven to work well with the Secop controller model
 
 The compressor speed is continuously adjusted to maintain a configurable **target duty cycle**. This is achieved through a **closed-loop control algorithm**, which operates as follows:
 
-- If the **measured average compressor duty cycle** exceeds the target, the speed is gradually **reduced** by a specified number of `analogWrite` steps per minute.
-- If the **measured duty cycle** falls **below the target minus a defined hysteresis**, the compressor speed is gradually **increased** by the same step rate.
+- If the **measured average compressor duty cycle** exceeds the target while the compressor is running, the compressor is too slow to keep up: its speed is gradually **increased** by a specified number of `analogWrite` steps per minute (a smaller `analogWrite` value means a higher speed), up to the maximum RPM.
+- If the **measured duty cycle** falls **below the target minus a defined hysteresis** while the compressor is off, the compressor speed is gradually **reduced** by the same step rate, down to the minimum RPM.
 
 Speed adjustments are suspended if:
 - There are **insufficient duty cycle samples** accumulated for reliable measurement.
-- The feature has been **manually disabled** by the user.
+- The **speed lock** is active: after the compressor has been off for 20 minutes it restarts at minimum speed, and the speed adjustment resumes once it has been running for 10 minutes.
+- A **defrost cycle** is active.
+- The feature has been **manually disabled** by the user (`spdr 0`).
+
+Speed increases are always applied gradually (soft start): 5 `analogWrite` steps every 10 seconds, also when the speed is set by a remote command or the speed adjustment is disabled. Speed reductions and stops take effect immediately.
 
 
 ## Evaporator Defrost Routine
@@ -117,8 +119,8 @@ The the speed controller is configurable over the Arduino's serial interface (96
 Following are some of the available commands:
 
 * `h`: Show the help screen
-* `on`: Turn on the compressor
-* `off`: Turn off the compressor
+* `on`: Turn on the compressor (temporary override: after the minimum on duration the compressor follows the RML10 relay signal or remote control again)
+* `off`: Turn off the compressor (temporary override: after the minimum off duration the compressor follows the RML10 relay signal or remote control again)
 * `c <command>`: Remote control command
 * `s`: Show the system status
 * `r`: Show the system configuration stored in EEPROM
@@ -129,11 +131,11 @@ Following are some of the available commands:
 * `pwmh <1..255>`: Set the AnalogWrite() input value for maximum allowed RPM
 * `spdc <41..99>`: Set the speed adjustment target duty cycle in percent
 * `spdh <1..40>`: Set the speed adjustment hysteresis value in percent
-* `spdr <1..255>`: Set the speed adjustment rate in AnalogWrite() steps per minute (0 = disabled)
+* `spdr <0..255>`: Set the speed adjustment rate in AnalogWrite() steps per minute (0 = disabled; the soft start still applies)
 * `defr <0..240>`: Set the minimum compressor runtime in tenths of an hour (6 minutes) for starting a defrost cycle
 * `defc <0..100>`: Set the maximum allowed compressor duty cycle in percent for starting a defrost cycle
-* `defd <0..60>`: Set the defrost cycle duration in minutes (0 = disabled)
-* `duty <10..max>`: Set the duty cycle measurement duration in minutes
+* `defd <0..120>`: Set the defrost cycle duration in minutes (0 = disabled)
+* `duty <10..120>`: Set the duty cycle measurement duration in minutes
 
 
 ## Remote Operation

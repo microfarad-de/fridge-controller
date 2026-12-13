@@ -6,6 +6,7 @@ System tests that run the firmware on a simulated ATmega328P (simavr), driven by
 |---|---|---|
 | `make test` (repo root) | builds the firmware, then runs all scenarios in `sim/scenarios/` | ~50 s |
 | `make -C test system` | the scenarios against the ELF already built in `build-pro-8MHzatmega328/` | ~47 s |
+| `make -C test issues` | the open-issue scenarios in `sim/scenarios/issues/`, which fail until their issue is fixed | ~4 s |
 
 The simulation runs about 300 times faster than real time: the 19 scenarios cover 10.6 simulated hours. They run in parallel; the wall time is set by `duty_wrap.scn` (3.2 simulated hours, ~42 s).
 
@@ -81,6 +82,20 @@ FAIL  on_off.scn (simulated 549 s in 2.1 s)
 
 Scenarios marked with a PLAN.md finding check today's behaviour of a known issue; change them together with the fix.
 
+### Open issues (`sim/scenarios/issues/`)
+
+Each of these scenarios describes the expected behaviour for a known firmware issue and fails until the issue is fixed. They are not part of `make test`; run them with `make -C test issues`. When an issue is fixed: move its scenario into `sim/scenarios/` and update the scenario that pins today's behaviour (named below).
+
+| Scenario | Expected behaviour | Today | Pinned in |
+|---|---|---|---|
+| `remote_speed_first.scn` | a speed command (`c 1`..`c 10`) as the first remote command keeps the compressor in the state the thermostat set | remote control starts with the compressor off | `remote.scn` |
+| `remote_speed_override.scn` | while remote control is active, the duty cycle based speed adjustment leaves the remote speed alone | the speed adjustment overrides it within a minute | - |
+| `nvm_boot_repair.scn` | one out-of-range field read at boot falls back to its default, the other settings are kept | the whole configuration is reset | `nvm_repair.scn` |
+| `pwm_range_change.scn` | after `pwmh`/`pwml` the saved speed and the output are within the new range at once (a faster speed with the soft start) | they stay outside until the next speed lock reset | - |
+| `boot_crc_message.scn` | no CRC failure message or trace entry on a first boot with a blank EEPROM | "EEPROM CRC check failed" and CRC FAIL | `boot.scn` |
+
+Each was checked both ways: it fails on today's firmware at the issue, and it passes on a scratch firmware with a prototype fix (where only the "pinned in" scenarios fail). Scenarios wait for the end of the boot output with the last help line (`0 RPM:   0 / 255  (0%)`), not with the CRC message, so they do not depend on that issue.
+
 The scenarios were validated by mutation: 31 planted firmware bugs (debounce, timings, ramp, speed directions and limits, defrost conditions, hold and cancel, remote timeout, speed mapping, broken JSON, CRC reset, pull-up, missing EEPROM write, LED pattern, PWM prescaler, max speed after defrost, `c 21`, ring buffer wrap and bound, status screen, argument check, config repair, `defd 0`), 28 caught. The other 3 change nothing observable: a comma printed without a newline (still valid JSON), a removed `Trace.stop ()` (the trace macro checks the level anyway), and `c 21` forcing remote control on (it times out at once, as no `c 0`..`c 11` refreshed it).
 
 Firmware line coverage over all scenarios (measured with a coverage-instrumented copy of the harness, see the `simavr` skill): 522 of 525 lines of `fridge-controller.ino`. The 3 remaining lines cannot be reached: the duty cycle logger's catch-up after a loop stall of 2 s or more (no command blocks the loop that long; the trace dump keeps the logger running through its callback), and a zero-sample guard in `dutyCycleCalculate ()` (it is only called with at least one sample).
@@ -144,7 +159,7 @@ A fix of firmware behaviour gets a scenario (or a changed one) that fails withou
 
 - Each `expect status` and `expect reply` takes about 1 s of simulated time (the reply at 9600 baud plus 600 ms); scenarios with tight timings leave margins.
 - Printing a reply blocks the firmware's loop for ~250 ms, which stretches the current LED phase: check the LED before a status query.
-- The boot output (help screen, CRC message) takes ~2 s; wait for it (`run until serial resetting EEPROM contents...`) before the first status query, or the reply is mixed with it.
+- The boot output (help screen, and on a blank EEPROM the CRC message) takes ~2 s; wait for it (`run until serial 0 RPM:   0 / 255  (0%) max 5s`, then `run 1s`) before the first status query, or the reply is mixed with it. Do not wait for the CRC message: it is a known issue and goes away with its fix.
 - After 10 min without `c 0`..`c 11` the firmware leaves remote control and follows the thermostat input again: set the input to what the scenario expects, or send a keep-alive.
 
 ### Known simulation limits

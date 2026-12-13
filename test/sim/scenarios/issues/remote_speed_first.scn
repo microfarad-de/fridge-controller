@@ -1,0 +1,19 @@
+# Open issue: a speed command (c 1..c 10) as the first remote command enables remote
+# control with the compressor off (remoteOn is false), although the thermostat requests
+# cooling and the compressor runs. Expected: entering remote control with a speed
+# command keeps the compressor in the state the thermostat input set.
+# Fails until fixed; today's behaviour is pinned in remote.scn.
+
+run until serial 0 RPM:   0 / 255  (0%) max 5s
+run 1s
+input on
+run until compressor on max 5s
+expect status remote 0
+expect status inputEnabled 1
+
+send c 5
+expect reply ok 5
+expect status remote 1
+expect status inputEnabled 1            # today: 0, the compressor stops after the minimum on time
+run 10min
+expect compressor on

@@ -4,7 +4,7 @@
 # Also c 21 (start a defrost) outside remote control: accepted, remote control stays off.
 # Settings: 6 min runtime (defr 1), no duty cycle limit (defc 100), 5 min defrost.
 
-run until serial resetting EEPROM contents... max 5s
+run until serial 0 RPM:   0 / 255  (0%) max 5s
 run 1s
 send defr 1
 run until serial Defrost start runtime = 0h 6m max 2s

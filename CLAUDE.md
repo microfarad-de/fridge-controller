@@ -18,7 +18,7 @@ Secop BD35F compressor speed controller for a Dometic RML10 fridge retrofit. Ard
 
 ## Tests
 
-- `make test` builds the firmware and runs all scenarios in `test/sim/scenarios/` (~50 s; ~300x real time, 99.4 % of the `.ino` lines). `make -C test system SCENARIOS=... VERBOSE=1` for one scenario with a trace.
+- `make test` builds the firmware and runs all scenarios in `test/sim/scenarios/` (~50 s; ~300x real time, 99.4 % of the `.ino` lines). `make -C test system SCENARIOS=... VERBOSE=1` for one scenario with a trace. `make -C test issues` runs `test/sim/scenarios/issues/`: the expected behaviour for known open issues, failing until each is fixed; a fixed issue's scenario moves into `test/sim/scenarios/`.
 - Setup: `git submodule update --init test/sim/simavr` and `brew install libelf`. The submodule is the simavr fork `github.com/microfarad-de/simavr`, branch `timer-fixes`; simulator fixes go there as commits, not into this repo.
 - Harness: `test/sim/board.c` (thermostat input, PWM from the Timer2 registers, LED, serial port, EEPROM), `test/sim/scenario.c` (scenario runner), scenarios `*.scn`. Command reference, gotchas and simulation limits: `test/README.md`.
 - Rule: a fix of firmware behaviour gets a scenario that fails without it (check with a mutant firmware built in a scratch copy, `FIRMWARE_ELF=`). After changing firmware code, run `make test` and report the flash/RAM delta.

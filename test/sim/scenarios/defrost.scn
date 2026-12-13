@@ -5,7 +5,7 @@
 # is at maximum speed. Then the remote commands of the Node-RED flow: c 21 start,
 # c 20 stop, c 22 / c 23 disable / enable (stored in EEPROM).
 
-run until serial resetting EEPROM contents... max 5s
+run until serial 0 RPM:   0 / 255  (0%) max 5s
 run 1s
 send defr 1
 run until serial Defrost start runtime = 0h 6m max 2s

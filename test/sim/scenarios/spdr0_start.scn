@@ -4,7 +4,7 @@
 # the fix setPwm () skipped the soft start with spdr 0, so the next start went from 0
 # straight to maximum RPM, which can damage the compressor.
 
-run until serial resetting EEPROM contents... max 5s
+run until serial 0 RPM:   0 / 255  (0%) max 5s
 run 1s
 send spdr 0
 run until serial Speed adjust rate = 0/m max 2s

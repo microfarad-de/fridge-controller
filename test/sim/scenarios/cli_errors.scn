@@ -2,7 +2,7 @@
 # no output, value unchanged - today's behaviour), an unknown command, and trace level
 # 0 (no new trace entries) and back to 1.
 
-run until serial resetting EEPROM contents... max 5s
+run until serial 0 RPM:   0 / 255  (0%) max 5s
 run 1s
 
 # Status screen with the compressor running for a while

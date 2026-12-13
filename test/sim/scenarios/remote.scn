@@ -6,7 +6,7 @@
 # as a ping that keeps remote control alive), c 2..c 10 speed, c 20..c 23 defrost
 # (defrost.scn). expect reply checks the JSON; the thermostat input stays off here.
 
-run until serial resetting EEPROM contents... max 5s
+run until serial 0 RPM:   0 / 255  (0%) max 5s
 run 1s
 
 # Status poll: every key the flow reads; c 30 does not enable remote control

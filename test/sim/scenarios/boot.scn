@@ -12,6 +12,7 @@ expect pwm 0
 # Printed after the help screen (about 1.5 s at 9600 baud).
 run until serial EEPROM CRC check failed - resetting EEPROM contents... max 5s
 run 1s                                  # boot output complete: status replies are clean JSON
+expect serial defd : Set defrost duration (<0..120>m)   # the range nvmValidate () accepts
 expect nvm-crc ok
 expect nvm magicWord -559038737       # 0xDEADBEEF
 expect nvm minOnDurationM 9

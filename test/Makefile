@@ -5,6 +5,8 @@
 #   make -C test          system tests (what `make test` in the repo root runs,
 #                         without building the firmware)
 #   make -C test system   system tests: firmware ELF on simulated ATmega328P (simavr)
+#   make -C test issues   open issues (sim/scenarios/issues): each scenario describes the
+#                         expected behaviour and fails until its issue is fixed
 # Repo root equivalent: make test (builds the firmware first).
 #   make -C test clean    remove test build output
 #
@@ -33,14 +35,18 @@ SIM_CFLAGS   := -std=gnu11 -O2 -g -Wall -Wextra -Werror \
                 -I$(SIMAVR_COPY)/simavr/sim -I$(SIMAVR_COPY)/simavr -I$(BREW_PREFIX)/include
 SIM_LDFLAGS  := -L$(BREW_PREFIX)/lib -lelf
 SCENARIOS    ?= $(sort $(wildcard sim/scenarios/*.scn))
+ISSUE_SCENARIOS ?= $(sort $(wildcard sim/scenarios/issues/*.scn))
 SIM_RUN       = ./$(SIM_BIN) $(if $(VERBOSE),-v) $(if $(JOBS),-j $(JOBS)) $(FIRMWARE_ELF)
 
-.PHONY: all system clean
+.PHONY: all system issues clean
 
 all: system
 
 system: $(SIM_BIN) $(FIRMWARE_ELF)
 	$(SIM_RUN) $(SCENARIOS)
+
+issues: $(SIM_BIN) $(FIRMWARE_ELF)
+	$(SIM_RUN) $(ISSUE_SCENARIOS)
 
 $(FIRMWARE_ELF):
 	@echo "Firmware not built: run 'make' in the repository root first" && false

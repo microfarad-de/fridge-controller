@@ -3,7 +3,8 @@
 # (remoteControl) and switch the controller to remote control, stopping the compressor.
 # Running continuously from boot: no remote control, compressor on, duty cycle ~100 %.
 
-run until serial resetting EEPROM contents... max 5s
+run until serial 0 RPM:   0 / 255  (0%) max 5s
+run 1s
 input on
 run until compressor on max 5s
 run 7140s                               # ~119 min

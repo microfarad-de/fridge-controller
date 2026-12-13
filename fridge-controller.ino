@@ -199,9 +199,11 @@ static_assert(TRC_COUNT == sizeof(traceMsgList)/sizeof(traceMsgList[0]));
 
 /*
  * Trace macros
+ * Wrapped in do { } while (0) so that TRACE(...); is a single statement, also in an
+ * if/else without braces
  */
-#define TRACE2(level, msg)       if (Nvm.traceLevel >= level) Trace.log(msg);
-#define TRACE3(level, msg, val)  if (Nvm.traceLevel >= level) Trace.log(msg, val);
+#define TRACE2(level, msg)       do { if (Nvm.traceLevel >= level) Trace.log(msg); } while (0)
+#define TRACE3(level, msg, val)  do { if (Nvm.traceLevel >= level) Trace.log(msg, val); } while (0)
 #define GET_MACRO(_1, _2, _3, NAME, ...) NAME
 #define TRACE(...) GET_MACRO(__VA_ARGS__, TRACE3, TRACE2)(__VA_ARGS__)
 
@@ -253,8 +255,8 @@ void setup (void)
   // Set PWM frequency on pins 3 and 11 which are controlled by Timer/Counter 2
   // See https://www.etechnophiles.com/how-to-change-the-pwm-frequency-of-arduino-nano/
   // See ATmega328P datasheet Section 22.11.2, Table 22-10
-  // 31372.55 / 8 = 1960.53 Hz (for 8 mHz Arduino)
-  // Where 31372.55 = 8000000 / 255
+  // Phase correct PWM (Arduino core default for Timer 2): one period = 510 timer clocks
+  // 8000000 / (8 * 510) = 1960.78 Hz (for 8 MHz Arduino)
   TCCR2B = (TCCR2B & B11111000) | B00000010;
 
   // Disable the ADC
@@ -296,7 +298,7 @@ void setup (void)
   Cli.newCmd    ("spdr",    "Set speed adjust rate (<0..255>)", cmdSetSpeedRate);
   Cli.newCmd    ("defr",    "Set defrost start runtime (<0..240>h/10)", cmdSetDefrostRt);
   Cli.newCmd    ("defc",    "Set max defrost duty cycle (<0..100>%)", cmdSetDefrostMaxDc);
-  Cli.newCmd    ("defd",    "Set defrost duration (<0..60>m)", cmdSetDefrostDuration);
+  Cli.newCmd    ("defd",    "Set defrost duration (<0..120>m)", cmdSetDefrostDuration);
   Cli.newCmd    ("duty",    "Set duty cycle measurement duration (<10.." QUOTE(DUTY_MEAS_NUM_SAMPLES) ">m)", cmdSetDutyMeasDuration);
   Cli.newCmd    ("c",       "Remote control <command>", cmdControl);
 
@@ -919,11 +921,7 @@ void nvmValidate (void)
     Nvm.speedHysteresis = NvmInit.speedHysteresis;
   }
 
-  result  = Nvm.speedAdjustRate <= 255;
-  result &= Nvm.speedAdjustRate >= 0;
-  if (!result) {
-    Nvm.speedAdjustRate = NvmInit.speedAdjustRate;
-  }
+  // speedAdjustRate: every value 0..255 is valid
 
   result = Nvm.defrostStartRt <= 240;
   if (!result) {

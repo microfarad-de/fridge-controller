@@ -1,0 +1,35 @@
+# Open issue: changing the PWM range (pwmh, pwml) does not clamp the saved speed and the
+# running output to the new range, so the compressor can keep running faster than the
+# new maximum (or slower than the new minimum) until the next speed lock reset.
+# Expected: the saved speed and the output are within [maxRpmPwm, minRpmPwm] at once.
+# Fails until fixed.
+
+run until serial 0 RPM:   0 / 255  (0%) max 5s
+run 1s
+send c 11                               # remote control: compressor on
+run until compressor on max 5s
+run 300s
+send c 11                               # keep remote control alive (10 min timeout)
+run 310s                                # speed lock released
+send c 10                               # maximum RPM: PWM 75
+expect reply ok 10
+run until pwm 75 75 max 4min
+
+# Lower maximum RPM: PWM 100 is now the fastest allowed
+send pwmh 100
+run until serial PWM duty cycle at max RPM = 100 max 2s
+expect status maxRpmPwm 100
+expect status savedPwm 100              # today: 75, outside the new range
+run 1s
+expect pwm 100                          # today: 75, faster than the new maximum
+
+# Higher minimum RPM: PWM 150 is now the slowest allowed. That is faster than the
+# current 190, so the output must get there with the soft start ramp, not jump.
+send c 1                                # minimum RPM: PWM 190
+expect reply ok 1
+expect pwm 190
+send pwml 150
+run until serial PWM duty cycle at min RPM = 150 max 2s
+expect status savedPwm 150              # today: 190
+expect pwm 180 190                      # ramp steps of 5 per 10 s
+run until pwm 150 150 max 2min

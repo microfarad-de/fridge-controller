@@ -2,7 +2,7 @@
 # with a low duty cycle, the saved speed gets slower by one step per minute but never
 # beyond minRpmPwm (190), also when a step would overshoot it. 10 min duty cycle window.
 
-run until serial resetting EEPROM contents... max 5s
+run until serial 0 RPM:   0 / 255  (0%) max 5s
 run 1s
 send duty 10
 run until serial Duty cycle meas duration = 10m max 2s
