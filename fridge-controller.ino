@@ -973,10 +973,20 @@ void nvmValidate (void)
 void nvmRead (void)
 {
   eepromRead(0x0, (uint8_t*)&Nvm, sizeof (Nvm));
+
+  // Check the stored data before nvmValidate () repairs out-of-range fields
+  bool storedOk = (NVM_MAGIC_WORD == Nvm.magicWord) &&
+                  (crcCalc((uint8_t*)&Nvm, sizeof (Nvm) - sizeof (Nvm.crc)) == Nvm.crc);
   nvmValidate();
 
   uint32_t crc = crcCalc((uint8_t*)&Nvm, sizeof (Nvm) - sizeof (Nvm.crc));
-  if (crc != Nvm.crc) {
+  if (crc != Nvm.crc && storedOk) {
+    // Intact data with out-of-range fields (e.g. written by another firmware version):
+    // keep the repaired configuration, only the invalid fields fall back to their defaults
+    nvmWrite();
+    S.crcOk = true;
+  }
+  else if (crc != Nvm.crc) {
     S.crcOk = false;
     Serial.println(F("EEPROM CRC check failed - resetting EEPROM contents...\r\n"));
     TRACE(1, TRC_CRC_FAIL);

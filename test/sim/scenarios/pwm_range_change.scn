@@ -32,3 +32,15 @@ run until serial PWM duty cycle at min RPM = 150 max 2s
 expect status savedPwm 150              # before the fix: 190
 expect pwm 180 190                      # ramp steps of 5 per 10 s
 run until pwm 150 150 max 2min
+
+# A range change while the compressor is off clamps the saved speed but must not start
+# the compressor
+send c 0
+expect reply ok 0
+run until compressor off max 5s
+send pwml 140                           # saved speed 150 is now too slow: 140
+run until serial PWM duty cycle at min RPM = 140 max 2s
+run 5s
+expect compressor off
+expect status targetPwm 0
+expect status savedPwm 140

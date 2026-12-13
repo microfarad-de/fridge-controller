@@ -1,9 +1,6 @@
-# Repair of out-of-range configuration values (nvmValidate), for the fields not covered
-# by cli_config.scn. Two paths:
-# - CLI setter: only that field falls back to its default.
-# - Boot with an out-of-range value but a valid CRC (e.g. written by another firmware
-#   version): the value is repaired in RAM, so the CRC no longer matches and the whole
-#   configuration is reset to the defaults (today's behaviour).
+# Repair of out-of-range configuration values (nvmValidate) set through the CLI, for the
+# fields not covered by cli_config.scn: only that field falls back to its default.
+# Out-of-range values read from EEPROM at boot or at a compressor start: nvm_boot_repair.scn.
 
 run until serial 0 RPM:   0 / 255  (0%) max 5s
 run 1s
@@ -29,15 +26,3 @@ expect nvm defrostStartRt 0
 expect nvm defrostMaxDc 70
 expect nvm defrostDurationM 60
 expect nvm traceLevel 1
-
-# Boot with one out-of-range field (valid CRC): the whole configuration is reset
-send ond 5
-run until serial Min on duration = 5m max 2s
-nvm traceLevel 7
-expect nvm-crc ok
-reboot
-run until serial EEPROM CRC check failed - resetting EEPROM contents... max 5s
-run 1s
-expect nvm-crc ok
-expect nvm traceLevel 1
-expect nvm minOnDurationM 9             # the valid value 5 is lost too

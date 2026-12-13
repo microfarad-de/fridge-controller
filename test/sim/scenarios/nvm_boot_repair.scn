@@ -1,0 +1,36 @@
+# Regression test: an out-of-range configuration value in otherwise intact EEPROM data
+# (valid magic word and CRC, e.g. written by another firmware version) falls back to its
+# default on its own; the other settings are kept and the repaired configuration is
+# stored with a valid CRC, without a CRC failure. Before the fix the repair in RAM made
+# the CRC mismatch and the whole configuration was reset. Checked for both reads of the
+# configuration: at boot and at a compressor start. Corrupted data is still reset (crc.scn).
+
+run until serial 0 RPM:   0 / 255  (0%) max 5s
+run 1s
+send ond 5
+run until serial Min on duration = 5m max 2s
+send defd 30
+run until serial Defrost duration = 30m max 2s
+
+# At boot
+nvm traceLevel 7                        # out of range (0..2), CRC updated
+mark
+reboot
+run until serial F R I D G E max 2s
+run 5s
+expect no-serial EEPROM CRC check failed
+expect nvm traceLevel 1                 # repaired to the default
+expect nvm minOnDurationM 5             # before the fix: 9, reset with everything else
+expect nvm defrostDurationM 30
+expect nvm-crc ok
+
+# At a compressor start: the start is not delayed (a CRC failure would skip it)
+nvm defrostMaxDc 150                    # out of range (0..100), CRC updated
+mark
+input on
+run until compressor on max 5s
+expect no-serial EEPROM CRC check failed
+expect nvm defrostMaxDc 70              # repaired to the default
+expect nvm minOnDurationM 5
+expect nvm defrostDurationM 30
+expect nvm-crc ok
