@@ -878,7 +878,14 @@ void nvmValidate (void)
   bool result;
 
   if (Nvm.magicWord != NVM_MAGIC_WORD) {
+    // Erased EEPROM (first boot): store the defaults with a valid CRC, so the CRC
+    // check in nvmRead () passes. A corrupted magic word keeps the CRC invalid, so
+    // the corruption is reported and the configuration is reset.
+    bool blank = (0xFFFFFFFF == Nvm.magicWord);
     Nvm = NvmInit;
+    if (blank) {
+      Nvm.crc = crcCalc((uint8_t*)&Nvm, sizeof (Nvm) - sizeof (Nvm.crc));
+    }
     eepromWrite (0x0, (uint8_t*)&Nvm, sizeof (Nvm));
     return;
   }

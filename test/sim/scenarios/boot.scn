@@ -7,11 +7,11 @@ run until serial PWM range for Secop BD35F max 5s
 expect compressor off
 expect pwm 0
 
-# Blank EEPROM: defaults written. Known issue (PLAN.md finding 7): the first CRC
-# check at boot reports a failure although the defaults were just written.
-# Printed after the help screen (about 1.5 s at 9600 baud).
-run until serial EEPROM CRC check failed - resetting EEPROM contents... max 5s
+# Blank EEPROM: defaults written with a valid CRC, no CRC failure reported
+# (boot_crc_message.scn checks the trace too)
+run until serial 0 RPM:   0 / 255  (0%) max 5s
 run 1s                                  # boot output complete: status replies are clean JSON
+expect no-serial EEPROM CRC check failed
 expect serial defd : Set defrost duration (<0..120>m)   # the range nvmValidate () accepts
 expect nvm-crc ok
 expect nvm magicWord -559038737       # 0xDEADBEEF

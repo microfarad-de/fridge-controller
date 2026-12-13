@@ -1,0 +1,20 @@
+# Regression test: the first boot with a blank (erased) EEPROM writes the defaults with
+# a valid CRC, so it reports no "EEPROM CRC check failed" and logs no CRC FAIL. Before
+# the fix nvmValidate () wrote the defaults without a CRC and the following CRC check in
+# nvmRead () failed. A corrupted magic word is still reported (crc.scn).
+
+run until serial PWM range for Secop BD35F max 5s
+run 3s                                  # boot output complete
+expect no-serial EEPROM CRC check failed
+expect nvm-crc ok
+expect nvm magicWord -559038737         # 0xDEADBEEF
+expect status state 2
+send t
+run until serial Power on max 5s
+expect no-serial CRC FAIL
+
+# The first compressor start re-reads the configuration: still no CRC failure
+mark
+input on
+run until compressor on max 5s
+expect no-serial EEPROM CRC check failed

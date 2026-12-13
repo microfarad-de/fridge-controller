@@ -31,3 +31,16 @@ expect status state 1                   # STATE_OFF_WAIT: the failed start count
 run until compressor on max 190s        # minimum off time (default 3 min)
 send t
 run until serial CRC FAIL max 5s
+
+# Corrupted magic word (not an erased EEPROM): reported as a CRC failure as well, the
+# defaults are restored at the next boot
+send ond 5
+run until serial Min on duration = 5m max 2s
+nvm magicWord 305419896                 # 0x12345678, CRC updated
+mark
+reboot
+run until serial EEPROM CRC check failed - resetting EEPROM contents... max 5s
+run 1s
+expect nvm-crc ok
+expect nvm magicWord -559038737         # 0xDEADBEEF
+expect nvm minOnDurationM 9

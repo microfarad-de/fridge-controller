@@ -8,7 +8,7 @@ System tests that run the firmware on a simulated ATmega328P (simavr), driven by
 | `make -C test system` | the scenarios against the ELF already built in `build-pro-8MHzatmega328/` | ~47 s |
 | `make -C test issues` | the open-issue scenarios in `sim/scenarios/issues/`, which fail until their issue is fixed | ~4 s |
 
-The simulation runs about 300 times faster than real time: the 19 scenarios cover 10.6 simulated hours. They run in parallel; the wall time is set by `duty_wrap.scn` (3.2 simulated hours, ~42 s).
+The simulation runs about 300 times faster than real time: the 20 scenarios cover 10.6 simulated hours. They run in parallel; the wall time is set by `duty_wrap.scn` (3.2 simulated hours, ~42 s).
 
 ## Setup (once)
 
@@ -62,7 +62,8 @@ FAIL  on_off.scn (simulated 549 s in 2.1 s)
 | Scenario | Checks |
 |---|---|
 | `pins.scn` | every pin configured: D11, D13 outputs, D12 and all unused pins inputs with pull-up |
-| `boot.scn` | blank EEPROM: banner and help, defaults written with a valid CRC (and the spurious CRC failure message, finding 7), initial status, LED pattern, trace log, a setting survives a reboot |
+| `boot.scn` | blank EEPROM: banner and help, defaults written with a valid CRC, initial status, LED pattern, trace log, a setting survives a reboot |
+| `boot_crc_message.scn` | no CRC failure message or CRC FAIL trace entry on a first boot with a blank EEPROM, also not at the first compressor start (regression test for the fixed spurious message) |
 | `on_off.scn` | 1 s input debounce, minimum on 9 min and off 3 min, first start without the off wait, the four LED patterns |
 | `soft_start.scn` | faster speeds ramp 5 PWM steps per 10 s, slower speeds and stops are immediate, ramp restarts from 195 after a stop |
 | `spdr0_speed_change.scn`, `spdr0_start.scn` | the soft start also applies with the speed adjustment disabled (`spdr 0`): a remote speed change while running and a start at a saved high speed both ramp (regression tests for the fixed speed jump) |
@@ -71,7 +72,7 @@ FAIL  on_off.scn (simulated 549 s in 2.1 s)
 | `defrost.scn` | runtime and duty cycle start a defrost at the next switch-off (states 0, 2, 1), compressor held off for the defrost time, maximum speed afterwards; `c 20`..`c 23` |
 | `remote.scn` | the protocol of the Node-RED fridge flow: every reply is exactly one JSON object with `"ok": N`; status keys, on/off, ping keep-alive, speed levels `c 2`..`c 10` as the flow computes them, 10 min timeout, `c 12`, errors; findings 2 and 3 |
 | `cli_config.scn` | every setter stores its value (checked right away) and survives a reboot; out-of-range values fall back to the default, 8-bit wrap-around (finding 2); CLI `on`/`off` |
-| `crc.scn` | a valid EEPROM change applies at the next compressor start; a CRC mismatch resets to the defaults and delays the start by the minimum off time |
+| `crc.scn` | a valid EEPROM change applies at the next compressor start; a CRC mismatch resets to the defaults and delays the start by the minimum off time; a corrupted magic word is reported as a CRC failure too |
 | `defrost_limits.scn` | the duty cycle limit (`defc`) blocks a defrost while the compressor runs too much; a pending defrost is cancelled and the runtime reset when the compressor stays off longer than the defrost duration |
 | `defrost_disable.scn` | `defd 0` during an active defrost ends it at once (normal minimum off time, state -1) and a duration enables it again; `c 21` outside remote control |
 | `duty_wrap.scn` | duty cycle averages with the default 60 min window before and after the ring buffer wraps (~121 min uptime), computed by hand from an on/off pattern |
@@ -92,7 +93,6 @@ Each of these scenarios describes the expected behaviour for a known firmware is
 | `remote_speed_override.scn` | while remote control is active, the duty cycle based speed adjustment leaves the remote speed alone | the speed adjustment overrides it within a minute | - |
 | `nvm_boot_repair.scn` | one out-of-range field read at boot falls back to its default, the other settings are kept | the whole configuration is reset | `nvm_repair.scn` |
 | `pwm_range_change.scn` | after `pwmh`/`pwml` the saved speed and the output are within the new range at once (a faster speed with the soft start) | they stay outside until the next speed lock reset | - |
-| `boot_crc_message.scn` | no CRC failure message or trace entry on a first boot with a blank EEPROM | "EEPROM CRC check failed" and CRC FAIL | `boot.scn` |
 
 Each was checked both ways: it fails on today's firmware at the issue, and it passes on a scratch firmware with a prototype fix (where only the "pinned in" scenarios fail). Scenarios wait for the end of the boot output with the last help line (`0 RPM:   0 / 255  (0%)`), not with the CRC message, so they do not depend on that issue.
 
@@ -159,7 +159,7 @@ A fix of firmware behaviour gets a scenario (or a changed one) that fails withou
 
 - Each `expect status` and `expect reply` takes about 1 s of simulated time (the reply at 9600 baud plus 600 ms); scenarios with tight timings leave margins.
 - Printing a reply blocks the firmware's loop for ~250 ms, which stretches the current LED phase: check the LED before a status query.
-- The boot output (help screen, and on a blank EEPROM the CRC message) takes ~2 s; wait for it (`run until serial 0 RPM:   0 / 255  (0%) max 5s`, then `run 1s`) before the first status query, or the reply is mixed with it. Do not wait for the CRC message: it is a known issue and goes away with its fix.
+- The boot output (banner and help screen) takes ~2 s; wait for it (`run until serial 0 RPM:   0 / 255  (0%) max 5s`, then `run 1s`) before the first status query, or the reply is mixed with it. Anchor waits on output that is always there, not on messages of known issues: until it was fixed, a spurious CRC failure message followed the help on every first boot.
 - After 10 min without `c 0`..`c 11` the firmware leaves remote control and follows the thermostat input again: set the input to what the scenario expects, or send a keep-alive.
 
 ### Known simulation limits
