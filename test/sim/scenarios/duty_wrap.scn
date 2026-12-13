@@ -1,0 +1,29 @@
+# Duty cycle measurement over a long uptime with the default 60 min window: the ring
+# buffer of 121 one-minute samples wraps at ~121 min of uptime. A known on/off pattern
+# gives averages that can be computed by hand, before and after the wrap:
+#   on 0..70 min, off 70..135 min, on from 135 min.
+# The checks are placed a few minutes away from the pattern edges (1 min samples).
+# At 135 min the window holds only off samples, so the value must be exactly 0: a
+# wrong wrap keeps an old "on" sample in the window (1-2 %).
+
+run until serial resetting EEPROM contents... max 5s
+input on
+run until compressor on max 5s
+
+run 3590s                               # ~60 min: window full, always on
+expect status dutyCycle 98 100
+run 600s                                # ~70 min
+input off
+run until compressor off max 70s
+
+run 1800s                               # ~100 min: window 40..100, on 40..70 = 50 %
+expect status dutyCycle 47 53
+run 2100s                               # ~135 min, after the wrap: window 75..135, all off
+expect status dutyCycle 0
+input on
+run until compressor on max 5min
+
+run 1800s                               # ~165 min: window 105..165, on 135..165 = 50 %
+expect status dutyCycle 47 53
+run 1800s                               # ~195 min: window 135..195, all on
+expect status dutyCycle 98 100

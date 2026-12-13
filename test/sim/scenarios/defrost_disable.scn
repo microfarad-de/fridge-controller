@@ -1,0 +1,46 @@
+# Defrost switched off while it is active (defd 0): the defrost ends at once, the
+# compressor is released after the normal minimum off time instead of the defrost
+# duration, and the defrost state is -1 (disabled) until a duration is set again.
+# Also c 21 (start a defrost) outside remote control: accepted, remote control stays off.
+# Settings: 6 min runtime (defr 1), no duty cycle limit (defc 100), 5 min defrost.
+
+run until serial resetting EEPROM contents... max 5s
+run 1s
+send defr 1
+run until serial Defrost start runtime = 0h 6m max 2s
+send defc 100
+run until serial Defrost max duty cycle = 100% max 2s
+send defd 5
+run until serial Defrost duration = 5m max 2s
+
+input on
+run until compressor on max 5s
+run 400s
+expect status defrost 2
+run 160s                                # past the minimum on time
+input off
+run until compressor off max 70s
+expect status defrost 1
+
+# Defrost switched off: ends at once, normal minimum off time (3 min)
+input on
+run 30s
+send defd 0
+run until serial Defrost duration = 0m max 2s
+expect status defrost -1
+run until compressor on max 170s        # 3 min after the switch-off, not 5
+send t
+run until serial Defrost 0 max 5s
+
+# A duration again: defrost enabled (state 0)
+send defd 5
+run until serial Defrost duration = 5m max 2s
+expect status defrost 0
+
+# c 21 outside remote control starts a defrost (state 2) without enabling remote control
+expect status remote 0
+send c 21
+expect reply ok 21
+expect status defrost 2
+expect status remote 0
+expect compressor on                    # still follows the thermostat input

@@ -1,0 +1,49 @@
+# Defrost conditions beyond defrost.scn: the duty cycle limit (defc) blocks a defrost
+# while the compressor runs too much, and a pending defrost is cancelled (runtime reset)
+# when the compressor stays off longer than the defrost duration, since the fridge has
+# then defrosted anyway. Settings: 6 min runtime (defr 1), duty cycle limit 50 %,
+# 10 min defrost, 10 min duty cycle window.
+
+run until serial resetting EEPROM contents... max 5s
+run 1s
+send defr 1
+run until serial Defrost start runtime = 0h 6m max 2s
+send defc 50
+run until serial Defrost max duty cycle = 50% max 2s
+send defd 10
+run until serial Defrost duration = 10m max 2s
+send duty 10
+run until serial Duty cycle meas duration = 10m max 2s
+
+# Running continuously: runtime beyond 6 min, but the duty cycle (~100 %) is above 50 %
+input on
+run until compressor on max 5s
+run 540s                                # 9 min
+expect status runtime 530 550
+expect status dutyCycle 90 100
+expect status defrost 0
+
+# Off: the duty cycle falls ~10 % per minute; once it is <= 50 % the defrost waits for
+# the next switch-off (state 2). The runtime does not count while off.
+input off
+run until compressor off max 70s
+run 120s                                # off 2 min, duty cycle ~80 %
+expect status defrost 0
+run 300s                                # off 7 min, duty cycle ~30 %
+expect status dutyCycle 20 40
+expect status defrost 2
+expect status runtime 530 600
+
+# Off longer than the defrost duration (10 min): pending defrost cancelled, runtime reset
+run 150s                                # off 9:30
+expect status defrost 2
+run 60s                                 # off 10:30
+expect status defrost 0
+expect status runtime 0
+
+# The next run starts counting from 0: no defrost at the next switch-off
+input on
+run until compressor on max 5s
+run 300s                                # runtime ~5 min < 6 min
+expect status runtime 280 320
+expect status defrost 0

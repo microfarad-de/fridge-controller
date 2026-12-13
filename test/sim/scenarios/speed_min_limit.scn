@@ -1,0 +1,28 @@
+# Speed decrease up to the minimum RPM limit (incrementPwm): while the compressor is off
+# with a low duty cycle, the saved speed gets slower by one step per minute but never
+# beyond minRpmPwm (190), also when a step would overshoot it. 10 min duty cycle window.
+
+run until serial resetting EEPROM contents... max 5s
+run 1s
+send duty 10
+run until serial Duty cycle meas duration = 10m max 2s
+
+# Two speed increase steps after the speed lock is released: 190 -> 185 -> 180
+input on
+run until compressor on max 5s
+run 690s                                # 11:30
+expect status savedPwm 180
+
+# Off, and a larger step: 180 -> 187 -> 194 would overshoot, clamped to 190
+input off
+run until compressor off max 70s
+send spdr 7
+run until serial Speed adjust rate = 7/m max 2s
+expect status savedPwm 180              # duty cycle still >= 70 %
+run 240s                                # off ~4:30, first step done
+expect status savedPwm 187
+run 180s                                # off ~7:30
+expect status savedPwm 190
+run 420s                                # off ~14:30, before the speed lock (20 min)
+expect status speedLock 0
+expect status savedPwm 190

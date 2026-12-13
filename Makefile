@@ -63,7 +63,7 @@ clean::
 .PHONY: clean
 
 # regression tests, see test/README.md
-#   make test    build the firmware and run the simulation scenarios (test/sim/scenarios, ~15 s)
+#   make test    build the firmware and run the simulation scenarios (test/sim/scenarios, ~50 s)
 test: all
 	$(MAKE) -C test system
 

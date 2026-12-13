@@ -1,0 +1,16 @@
+# Duty cycle ring buffer wrap (~121 min of uptime) while the compressor runs. A sample
+# written past the end of the buffer would land in the following state variable
+# (remoteControl) and switch the controller to remote control, stopping the compressor.
+# Running continuously from boot: no remote control, compressor on, duty cycle ~100 %.
+
+run until serial resetting EEPROM contents... max 5s
+input on
+run until compressor on max 5s
+run 7140s                               # ~119 min
+expect status remote 0
+expect status dutyCycle 98 100
+run 300s                                # ~124 min, the wrap minute is over
+expect compressor on
+expect status remote 0
+expect status inputEnabled 1
+expect status dutyCycle 98 100

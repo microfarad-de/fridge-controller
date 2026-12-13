@@ -1,0 +1,94 @@
+# CLI edge cases: the status screen (s), setters without an argument (silently ignored:
+# no output, value unchanged - today's behaviour), an unknown command, and trace level
+# 0 (no new trace entries) and back to 1.
+
+run until serial resetting EEPROM contents... max 5s
+run 1s
+
+# Status screen with the compressor running for a while
+input on
+run until compressor on max 5s
+run 75s
+send s
+run until serial Duty cycle   = max 3s
+expect serial System status:
+expect serial State        = 4
+expect serial Input status = 1
+expect serial Speed lock   = 1
+expect serial Remote       = 0
+expect serial Defrost      = 0
+expect serial Saved PWM    = 190
+expect serial Target PWM   = 190
+expect serial Output PWM   = 190
+expect serial On/off since = 1m 1
+expect serial Def runtime  = 7
+run 2s
+
+# Setters without an argument: ignored without any reply, the value is unchanged
+send ond
+run 1s
+expect no-serial duration
+send offd
+run 1s
+send pwml
+run 1s
+send pwmh
+run 1s
+send spdc
+run 1s
+send spdh
+run 1s
+send spdr
+run 1s
+send defr
+run 1s
+send defc
+run 1s
+send defd
+run 1s
+send duty
+run 1s
+expect no-serial =
+expect nvm minOnDurationM 9
+expect nvm minOffDurationM 3
+expect nvm minRpmPwm 190
+expect nvm maxRpmPwm 75
+expect nvm speedTargetDuty 85
+expect nvm speedHysteresis 15
+expect nvm speedAdjustRate 5
+expect nvm defrostStartRt 0
+expect nvm defrostMaxDc 70
+expect nvm defrostDurationM 60
+expect nvm dutyMeasSamples 60
+expect nvm-crc ok
+
+# A setter with too many arguments is ignored too
+send ond 5 6
+run 1s
+expect no-serial duration
+expect nvm minOnDurationM 9
+
+# Unknown command
+send foo 1
+run until serial Unknown 'foo' max 2s
+
+# Trace level 0: events are not logged any more
+send t 0
+run until serial Trace level = 0 max 2s
+expect nvm traceLevel 0
+input off
+run until compressor off max 9min
+send t
+run until serial Trace messages: max 2s
+run 3s
+expect serial Compressor on  0%         # the start at boot (duty cycle 0 %) was logged
+expect no-serial Compressor off 9       # the switch-off at ~9 min (duty cycle ~90 %) was not
+expect no-serial Compressor off 1
+
+# Trace level 1 again: the next event is logged (restart at ~12 min, duty cycle 75 %)
+send t 1
+run until serial Trace level = 1 max 2s
+input on
+run until compressor on max 4min
+send t
+run until serial Compressor on  75% max 5s

@@ -1,0 +1,43 @@
+# Repair of out-of-range configuration values (nvmValidate), for the fields not covered
+# by cli_config.scn. Two paths:
+# - CLI setter: only that field falls back to its default.
+# - Boot with an out-of-range value but a valid CRC (e.g. written by another firmware
+#   version): the value is repaired in RAM, so the CRC no longer matches and the whole
+#   configuration is reset to the defaults (today's behaviour).
+
+run until serial resetting EEPROM contents... max 5s
+run 1s
+
+send pwml 0
+run until serial PWM duty cycle at min RPM = 190 max 2s
+send offd 61
+run until serial Min off duration = 3m max 2s
+send defr 241
+run until serial Defrost start runtime = 0h 0m max 2s
+send defc 101
+run until serial Defrost max duty cycle = 70% max 2s
+send defd 121
+run until serial Defrost duration = 60m max 2s
+send defd -121
+run until serial Defrost duration = 60m max 2s
+send t 3
+run until serial Trace level = 1 max 2s
+expect nvm-crc ok
+expect nvm minRpmPwm 190
+expect nvm minOffDurationM 3
+expect nvm defrostStartRt 0
+expect nvm defrostMaxDc 70
+expect nvm defrostDurationM 60
+expect nvm traceLevel 1
+
+# Boot with one out-of-range field (valid CRC): the whole configuration is reset
+send ond 5
+run until serial Min on duration = 5m max 2s
+nvm traceLevel 7
+expect nvm-crc ok
+reboot
+run until serial EEPROM CRC check failed - resetting EEPROM contents... max 5s
+run 1s
+expect nvm-crc ok
+expect nvm traceLevel 1
+expect nvm minOnDurationM 9             # the valid value 5 is lost too

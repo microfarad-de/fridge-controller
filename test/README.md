@@ -4,10 +4,10 @@ System tests that run the firmware on a simulated ATmega328P (simavr), driven by
 
 | Command | What runs | Time |
 |---|---|---|
-| `make test` (repo root) | builds the firmware, then runs all scenarios in `sim/scenarios/` | ~15 s |
-| `make -C test system` | the scenarios against the ELF already built in `build-pro-8MHzatmega328/` | ~13 s |
+| `make test` (repo root) | builds the firmware, then runs all scenarios in `sim/scenarios/` | ~50 s |
+| `make -C test system` | the scenarios against the ELF already built in `build-pro-8MHzatmega328/` | ~47 s |
 
-The simulation runs about 300 times faster than real time: the 12 scenarios cover 4 simulated hours.
+The simulation runs about 300 times faster than real time: the 19 scenarios cover 10.6 simulated hours. They run in parallel; the wall time is set by `duty_wrap.scn` (3.2 simulated hours, ~42 s).
 
 ## Setup (once)
 
@@ -71,10 +71,19 @@ FAIL  on_off.scn (simulated 549 s in 2.1 s)
 | `remote.scn` | the protocol of the Node-RED fridge flow: every reply is exactly one JSON object with `"ok": N`; status keys, on/off, ping keep-alive, speed levels `c 2`..`c 10` as the flow computes them, 10 min timeout, `c 12`, errors; findings 2 and 3 |
 | `cli_config.scn` | every setter stores its value (checked right away) and survives a reboot; out-of-range values fall back to the default, 8-bit wrap-around (finding 2); CLI `on`/`off` |
 | `crc.scn` | a valid EEPROM change applies at the next compressor start; a CRC mismatch resets to the defaults and delays the start by the minimum off time |
+| `defrost_limits.scn` | the duty cycle limit (`defc`) blocks a defrost while the compressor runs too much; a pending defrost is cancelled and the runtime reset when the compressor stays off longer than the defrost duration |
+| `defrost_disable.scn` | `defd 0` during an active defrost ends it at once (normal minimum off time, state -1) and a duration enables it again; `c 21` outside remote control |
+| `duty_wrap.scn` | duty cycle averages with the default 60 min window before and after the ring buffer wraps (~121 min uptime), computed by hand from an on/off pattern |
+| `duty_wrap_running.scn` | the wrap while the compressor runs: no stray write into the following state (remote control stays off) |
+| `speed_min_limit.scn` | the speed decrease stops exactly at minimum RPM (190), also when a step would overshoot it |
+| `cli_errors.scn` | the status screen (`s`); setters without an argument are ignored without a reply; unknown command; trace level 0 stops logging, 1 resumes it |
+| `nvm_repair.scn` | out-of-range values of the remaining fields fall back to their defaults through the CLI; one out-of-range field found at boot resets the whole configuration |
 
 Scenarios marked with a PLAN.md finding check today's behaviour of a known issue; change them together with the fix.
 
-The scenarios were validated by mutation: 18 planted firmware bugs (debounce, timings, ramp, speed directions, defrost hold, remote timeout, speed mapping, broken JSON, CRC reset, pull-up, missing EEPROM write, LED pattern, PWM prescaler, max speed after defrost, `c 21`), 17 caught; the remaining one printed a comma without a newline, which is still valid JSON.
+The scenarios were validated by mutation: 31 planted firmware bugs (debounce, timings, ramp, speed directions and limits, defrost conditions, hold and cancel, remote timeout, speed mapping, broken JSON, CRC reset, pull-up, missing EEPROM write, LED pattern, PWM prescaler, max speed after defrost, `c 21`, ring buffer wrap and bound, status screen, argument check, config repair, `defd 0`), 28 caught. The other 3 change nothing observable: a comma printed without a newline (still valid JSON), a removed `Trace.stop ()` (the trace macro checks the level anyway), and `c 21` forcing remote control on (it times out at once, as no `c 0`..`c 11` refreshed it).
+
+Firmware line coverage over all scenarios (measured with a coverage-instrumented copy of the harness, see the `simavr` skill): 522 of 525 lines of `fridge-controller.ino`. The 3 remaining lines cannot be reached: the duty cycle logger's catch-up after a loop stall of 2 s or more (no command blocks the loop that long; the trace dump keeps the logger running through its callback), and a zero-sample guard in `dutyCycleCalculate ()` (it is only called with at least one sample).
 
 ## Simulated hardware
 
